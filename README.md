@@ -14,7 +14,7 @@ Ready-made backing tracks often lack the song you want, the click, or the option
 | You want to… | You get | Your part |
 |---|---|---|
 | practice or perform with a band behind you | separate tracks, metronome, count-in and an Audacity project | one command, then some waiting |
-| learn a bass line | PDF with notes, tablature and chords, plus MIDI | write down the chords and form |
+| learn a bass line | PDF with notes, tablature and chords, plus MIDI | check the proposed chords and form |
 | have the tune on one page | lead sheet in a handwritten style (PDF, PNG, MIDI) | correct the automatic draft |
 
 It runs on your own computer: recordings are not uploaded anywhere. Only the programs and models are downloaded.
@@ -110,30 +110,27 @@ Start from the stems made above. `work` is a new folder for the intermediate fil
 
 ```bash
 bin/musiciann bass transcribe "My Song - stems" work   # hear the notes
-echo '{}' > work/song.json
 bin/musiciann bass grid work                           # find the beats
-bin/musiciann bass table work                          # show what sounds in every bar
+bin/musiciann bass draft work                          # propose the key, form and chords
+bin/musiciann bass score work                          # write the rhythm and choose the frets
+bin/musiciann bass engrave work                        # work/bass.pdf and work/bass.mid
+bin/musiciann bass check work                          # which bars to check by ear
 ```
 
-Use the table to write the title, form and chords into `work/song.json`. A short song can look like this:
+**Then correct it.** `bass draft` writes its proposal to `work/song.json`, a short text file. For a simple song it looks like this:
 
 ```json
 {
-  "title": "My Song", "key": "bes \\major",
-  "sections": [[1, "A", "Verse"], [5, "B", "Chorus"]],
-  "patterns": {"loop": [[["Cm7", 4]], [["F7", 4]], [["Bbmaj7", 4]], [["G7", 4]]]},
-  "harmony": [[1, 8, "loop"]],
-  "chart": [["A", "Verse", 1, 4], ["B", "Chorus", 5, 8]]
+  "title": "My Song", "performer": "My Band", "key": "bes \\major",
+  "sections": [[1, "A", "Verse 1"], [5, "B", "Chorus 1"]],
+  "patterns": {"A": [[["Cm7", 4]], [["F7", 4]], [["Bbmaj7", 4]], [["(G7)", 4]]]},
+  "harmony": [[1, 8, "A"]],
+  "chart": [["A", "Verse 1", 1, 4]]
 }
 ```
 
-`harmony` must cover every bar of the song (`bass engrave` tells you which are missing). Then make the PDF and compare it with the recording:
-
-```bash
-bin/musiciann bass score work
-bin/musiciann bass engrave work     # work/bass.pdf and work/bass.mid
-bin/musiciann bass check work       # which bars to check by ear
-```
+A chord in parentheses is uncertain. `bin/musiciann bass table work` shows which notes sound in every bar. Change what is wrong, then run `score`, `engrave` and `check` again.
+Your changes are safe: `bass draft` fills in only what is missing, unless you add `--redo`.
 
 All fields, and what to do when the beats are wrong: [docs/bass.md](docs/bass.md).
 
@@ -178,7 +175,8 @@ Lead sheet drafts, measured against printed music:
 | free singing | 77–81% | 32–37% | 49–56% |
 
 Most of these recordings were also used for tuning, so a new song may come out worse.
-The bass tab assumes 4/4 and has no triplets.
+The bass tab assumes 4/4 and has no triplets. The chords proposed for it had the right root in 62% of half bars, and also the right type in 44%,
+on seven jazz recordings. Songs built on repeated riffs come out better, but that has not been measured.
 
 ## Use it through Claude Code
 
@@ -204,7 +202,7 @@ uv run ruff check --fix && uv run ruff format
 The tests use synthetic sounds, so they need no models, Audacity or recordings. After changing the shell scripts, also run the 40-second trial from above.
 
 - `cli.py` picks the environment for every command: splitting and notes need different numpy versions.
-- `clicks.py`, `labels.py`, `layout.py`, `theory.py` and `audacity/pipe.py` are shared; the last one describes the pitfalls of Audacity.
+- `chords.py`, `clicks.py`, `labels.py`, `layout.py`, `theory.py` and `audacity/pipe.py` are shared; the last one describes the pitfalls of Audacity.
 - `layout.py` also knows the Polish file names used by earlier versions, so old folders keep working.
 
 Splitting uses [audio-separator](https://github.com/nomadkaraoke/python-audio-separator) with RoFormer, Demucs and DrumSep models; notes come from

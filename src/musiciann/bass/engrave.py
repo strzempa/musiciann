@@ -7,16 +7,25 @@ import subprocess
 import numpy as np
 
 from ..env import LILYPOND
+from .score import EADG
 
+SHARPS = ["c", "cis", "d", "dis", "e", "f", "fis", "g", "gis", "a", "ais", "b"]
+SHARP_KEYS = {*"g d a e b fis cis".split()}, {*"a e b fis cis gis dis ais".split()}  # major, minor
 FLATS = ["c", "des", "d", "es", "e", "f", "ges", "g", "aes", "a", "bes", "b"]
 DURATION = {3: "16", 6: "8", 9: "8.", 12: "4", 18: "4.", 24: "2", 36: "2.", 48: "1"}
 BEATS = {1: "4", 2: "2", 4: "1"}
 
 
-def pitch(p):
+def has_sharps(key):
+    """a \\minor → True: the notes outside the key are written with sharps."""
+    tonic, mode = key.split()
+    return tonic in SHARP_KEYS[mode == "\\minor"]
+
+
+def pitch(p, sharp=False):
     """MIDI → LilyPond name: 60 → c', 28 → e,,"""
     o = p // 12 - 4
-    return FLATS[p % 12] + ("'" * o if o > 0 else "," * -o)
+    return (SHARPS if sharp else FLATS)[p % 12] + ("'" * o if o > 0 else "," * -o)
 
 
 def chunks(t, d):
@@ -45,7 +54,7 @@ def chunks(t, d):
     return r
 
 
-def bar_notes(notes, n_beats):
+def bar_notes(notes, n_beats, sharp=False):
     """LilyPond notation bar by bar: notes, rests in the gaps, ties across the barline."""
     end = n_beats // 4 * 48
     seg, cur = [], 0
@@ -71,7 +80,7 @@ def bar_notes(notes, n_beats):
                 s = "r" + DURATION[c]
             else:
                 unsure = "\\parenthesize " if not n["s"] and i == 0 else ""
-                s = f"{unsure}{pitch(n['p'])}{DURATION[c]}\\{n['str']}{'~' if i < len(pieces) - 1 else ''}"
+                s = f"{unsure}{pitch(n['p'], sharp)}{DURATION[c]}\\{n['str']}{'~' if i < len(pieces) - 1 else ''}"
             bars[a // 48].append(s)
     return bars
 
@@ -113,8 +122,8 @@ def box(letter, text):
 def lilypond(notes, song, beats):
     """The whole .ly file."""
     n_beats = len(beats) - 1
-    n_bars, bars = n_beats // 4, bar_notes(notes, n_beats)
     key = song.get("key", "c \\minor")
+    n_bars, bars = n_beats // 4, bar_notes(notes, n_beats, has_sharps(key))
     marks_at = {s[0]: s for s in song["sections"]}  # [bar, letter, description]
     ch = expand_harmony(song)
 
@@ -139,6 +148,7 @@ def lilypond(notes, song, beats):
         return f"""\\markup \\vspace #0.6 \\markup \\fontsize #1 \\sans {title}
 \\score {{ << \\new Dynamics {{ {sheet} }} \\new Staff \\with {{ \\omit TimeSignature \\improvisationOn }} {{ \\clef bass \\key {key} \\improvisationOn {q} \\bar "|." }} >> \\layout {{ ragged-last = ##f indent = 0 \\context {{ \\Score \\omit BarNumber }} \\context {{ \\Voice \\consists Pitch_squash_engraver \\override NoteHead.style = #'slash \\override Stem.transparent = ##t squashedPosition = #0 }} }} }}"""
 
+    strings = " ".join(pitch(p) for p in song.get("tuning_midi", EADG))
     br = line_breaks(sorted(marks_at), n_bars)
     span = range(1, n_bars + 1)
     bass = "\n".join(("\\break " if m in br else "") + " ".join(bars[m - 1]) + f" | % {m}" for m in span)
@@ -168,7 +178,7 @@ bassM = {{ \\key {key} \\time 4/4
  \\new Dynamics \\with {{ \\override VerticalAxisGroup.nonstaff-nonstaff-spacing = #'((basic-distance . 5) (minimum-distance . 4.5) (padding . 1.2)) }} {{ {marks} }}
  \\new Dynamics \\with {{ \\override VerticalAxisGroup.nonstaff-relatedstaff-spacing = #'((basic-distance . 4) (padding . 1.2)) }} {{ {chord_line} }}
  \\new StaffGroup << \\new Staff \\with {{ \\omit StringNumber }} {{ \\clef "bass_8" \\bassM }}
- \\new TabStaff \\with {{ stringTunings = #bass-tuning }} {{ \\hideSplitTiedTabNotes \\bassM }} >> >>
+ \\new TabStaff \\with {{ stringTunings = \\stringTuning <{strings}> }} {{ \\hideSplitTiedTabNotes \\bassM }} >> >>
  \\layout {{ indent = 0 \\context {{ \\Score \\override RehearsalMark.self-alignment-X = #LEFT \\override RehearsalMark.padding = #2.2 \\override RehearsalMark.break-align-symbols = #'(left-edge) \\override BarNumber.font-size = #-3 \\override BarNumber.self-alignment-X = #LEFT \\override BarNumber.padding = #1.2 }} }} }} }}
 '''
 

@@ -101,6 +101,12 @@ def test_note_below_the_tuning_is_reported():
         fingers(33, 20, 33)
 
 
+def test_first_and_high_notes_are_checked_too():
+    with pytest.raises(SystemExit, match="off the neck: D1"):
+        fingers(26, 33)
+    assert fingers(57, 59, 61)[-1][1] == 18
+
+
 # ---------- chords ----------
 @pytest.mark.parametrize("symbol,root,third", [("Bbm7", 10, 3), ("(G7alt)", 7, 3), ("F#maj7", 6, 4), ("C7sus(b9)", 0, 5), ("Dm7b5", 2, 3)])
 def test_parse_chord(symbol, root, third):
@@ -178,3 +184,14 @@ def test_work_folder_from_notes_to_score(tmp_path):
     out = json.loads((tmp_path / "score.json").read_text())
     assert [(n["t"], n["p"]) for n in out["notes"]] == [(24, 33), (36, 35)]
     assert out["nb"] == 40
+
+
+@pytest.mark.parametrize("key,name", [("e \\major", "gis,"), ("a \\minor", "gis,"), ("c \\minor", "aes,"), ("es \\major", "aes,")])
+def test_notes_are_spelled_by_the_key(key, name):
+    assert engrave.pitch(44, engrave.has_sharps(key)) == name
+
+
+def test_the_tab_uses_the_tuning_of_the_song():
+    low = lambda song: engrave.lilypond([], song, np.arange(17) * 0.5).split("stringTuning <")[1].split(">")[0]
+    assert low(SONG) == "e,, a,, d, g,"
+    assert low(SONG | {"tuning_midi": [26, 33, 38, 43]}) == "d,, a,, d, g,"

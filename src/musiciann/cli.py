@@ -38,6 +38,7 @@ COMMANDS = {
     "audacity send": ("stem", "audacity.pipe:main_send", "'<command>'…  raw commands to Audacity"),
     "bass transcribe": ("sh", "transcribe.sh", "<stems folder> <work folder>  pitches"),
     "bass grid": ("notes", "bass.grid:main", "<work folder> [--write]  beat grid B.npy"),
+    "bass draft": ("notes", "bass.draft:main", "<work folder> [--redo]  proposes the key, form and chords"),
     "bass table": ("notes", "bass.harmony:main_table", "<work folder>  what is heard in every bar"),
     "bass score": ("notes", "bass.score:main", "<work folder>  rhythm and fingering"),
     "bass engrave": ("notes", "bass.engrave:main", "<work folder>  bass.pdf and bass.mid"),

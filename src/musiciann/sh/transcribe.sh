@@ -11,6 +11,7 @@ n=$(ffprobe -v error -show_entries format=duration -of csv=p=0 "${bass[0]}" | aw
 ( seq 0 "$n" | xargs -P 8 -I{} "$MUS" bass pitch . {} ) &
 "$MUS" bass onsets D "04 Bass" bass.pkl 36 330 2>&1 | tail -1 &
 "$MUS" bass onsets D "06 Keys" pno.pkl 60 2000 2>&1 | tail -1 &
+if compgen -G "D/05 *.flac" > /dev/null; then "$MUS" bass onsets D "05 Guitar" gtr.pkl 60 2000 2>&1 | tail -1 & fi
 "$MUS" bass onsets D "${MELODY:-07 Other}" trp.pkl 120 1500 2>&1 | tail -1 &
 wait
 "$MUS" bass clean .

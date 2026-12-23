@@ -21,16 +21,17 @@ Needed: a stems folder from stem-split (04 Bass, 06 Keys, 07 Other, 08 Metronome
 ```bash
 M=~/musiciann/bin/musiciann
 W=<scratchpad>/<song>; $M bass transcribe "<stems folder>" "$W"   # about 15 s; sets up the venv and LilyPond by itself
-# write $W/song.json by hand: fields in ~/musiciann/docs/bass.md, example: examples/song.json
 $M bass grid "$W" [--write]     # beat grid B.npy; --write also corrects the metronome, bars and sections in the stems
-$M bass table "$W"              # notes of the bass/piano/melody in every bar → read the form and chords from this
+$M bass draft "$W"              # proposes key, form and chords in $W/song.json (fields: ~/musiciann/docs/bass.md, example: examples/song.json)
+$M bass table "$W"              # notes of the bass/piano/melody in every bar → correct the proposal with this
 $M bass score "$W" && $M bass engrave "$W" && $M bass check "$W"   # bass.pdf, bass.mid and the match with the recording
 ```
 `MELODY="01 Lead vocals" $M bass transcribe …` when the melody is not in 07.
 1. **The grid matters most.** Check that the bass lands on the downbeat. The stem-split metronome can be wrong in jazz/rubato
-   (Stańko: it lost beats, downbeat 1 too early). Then give `anchors` (seconds of certain downbeats and the number of bars)
+   (Stańko: it lost beats, downbeat 1 too early). Then write `anchors` (seconds of certain downbeats and the number of bars) into `song.json`
    and `--write` BEFORE building the Audacity project. After that do not run `$M count-in --redo` or `$M sections`.
-2. Read **the form and chords** from `bass table` yourself, averaging the repeats. `$M sections` relies on vocals, so its form makes no sense
+2. **Form and chords:** `bass draft` proposes them; check every section against `bass table` and correct `song.json`. In jazz it had the right root in 62% of half bars
+   and the right type in 44% (7 recordings with an answer key); on rock riffs it was much better (Sex on Fire, Easy Lover, Hysteria: the known loops). `$M sections` relies on vocals, so its form makes no sense
    for instrumental songs. Put an uncertain chord in parentheses: `(G7alt)`.
 3. Render the pages to PNG (pymupdf) and **look at them**. Save to `<stems folder>/nuty/` (PDF, MIDI, song.json, bass.ly).
 4. Give the user the result of `bass check` and the bars to check. This is an automatic transcription, not a published edition.
@@ -41,6 +42,7 @@ $M bass score "$W" && $M bass engrave "$W" && $M bass check "$W"   # bass.pdf, b
 - In `.ly` a `% no.` comment swallows the rest of the line: `}` must be on a new line.
 - No triplets: the engraving does not draw them, they come out as sixteenths. Key of the PDF: `key` in song.json (default C minor).
   The notation is quantized to eighths/sixteenths; laid-back, triplet playing looks stiffer than it sounds.
+- "notes off the neck": the bass is tuned lower; set `tuning_midi` (`bass draft` does it for D and E♭).
 - `bass check`: the rank of a chord among its 12 transpositions tests the root and type; >1 = uncertain chord.
 
 ## History

@@ -153,7 +153,8 @@ def main(argv):
     ap.add_argument("work")
     ap.add_argument("--write", action="store_true")
     a = ap.parse_args(argv)
-    song = json.load(open(f"{a.work}/song.json", encoding="utf-8"))
+    file = f"{a.work}/song.json"
+    song = json.load(open(file, encoding="utf-8")) if os.path.exists(file) else {}
     x, sr = sf.read(stem(f"{a.work}/D", "08 Metronome"))
     if song.get("anchors"):
         beats = from_anchors(envelope(a.work), song)

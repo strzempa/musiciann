@@ -1,7 +1,7 @@
 import numpy as np
 import pytest
 
-from musiciann import theory
+from musiciann import chords, theory
 from musiciann.leadsheet import beats, chordcheck, draft, form, sheet
 from musiciann.leadsheet.sheet import Sheet, norm, parse
 
@@ -162,7 +162,7 @@ def test_best_chord_from_notes():
     v, low = np.zeros(12), np.zeros(12)
     v[[2, 5, 9, 0]] = 1  # D F A C
     low[2] = 1
-    s = draft.best(v, low, {0, 2, 4, 5, 7, 9, 11}, 0)
+    s = chords.best(v, low, {0, 2, 4, 5, 7, 9, 11}, 0)
     assert max(s, key=s.get) == (2, "-7")
 
 

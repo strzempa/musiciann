@@ -1,6 +1,12 @@
 # song.json: description of a song for the bass tab
 
-The file goes in the work folder. For `bass grid`, `{}` or anchors are enough; add the form and chords after looking at `bass table`.
+The file goes in the work folder. `bass draft` creates it with a proposal: title, key, `sections`, `patterns`, `harmony`, `chart`, and `tuning_midi` when the
+bass goes below E. It keeps the fields you wrote; `--redo` proposes the key, form and chords again. `bass table` helps to correct the chords.
+`bass grid` works without this file, unless the beats need `anchors`.
+
+How the proposal is made: the sections come from `Sections.txt`; the chords from the bass, keys, guitar and "other", every half bar. Bars that sound alike are
+listened to together. A section with the same roots as an earlier one shares its pattern. Typical mistakes: a section that starts a bar too early or late, a seventh
+too many or too few, and the chords of a song with a pedal bass.
 
 | field | meaning |
 |---|---|

@@ -6,9 +6,13 @@ from collections import defaultdict
 
 import numpy as np
 
+from ..theory import note_name
+
 EADG = [28, 33, 38, 43]
 # positions in the beat and penalty per note; no triplets, because the engraving does not draw them: they come out as sixteenths
 GRIDS = {"8": ([0, 6, 12], 0.0), "16": ([0, 3, 6, 9, 12], 0.010)}
+
+FRETS = 24
 
 
 def beat_position(beats, x):
@@ -66,7 +70,11 @@ def quantize(notes, n_beats):
 
 def fingering(notes, tuning=EADG):
     """Adds the string ("str", 1 = highest) and fret ("fr"): the cheapest path of the hand along the neck."""
-    options = lambda p: [(s, p - o) for s, o in enumerate(tuning) if 0 <= p - o <= 14]
+    options = lambda p: [(s, p - o) for s, o in enumerate(tuning) if 0 <= p - o <= FRETS]
+    off = sorted({n["p"] for n in notes if not options(n["p"])})
+    if off:
+        names = ", ".join(map(note_name, off))
+        raise SystemExit(f'!! notes off the neck: {names} (tuning {tuning}). Correct "tuning_midi" in song.json, strings from the lowest')
     steps = [{o: (o[1] * 0.2, None) for o in options(notes[0]["p"])}]
     for a, b in zip(notes, notes[1:]):
         gap, cur = (b["t"] - a["t"]) / 12, {}
@@ -79,8 +87,6 @@ def fingering(notes, tuning=EADG):
                 if best is None or c < best[0]:
                     best = (c, prev)
             cur[s, fr] = best
-        if not cur or None in cur.values():
-            raise SystemExit(f"!! note {b['p']} is off the neck (tuning {tuning})")
         steps.append(cur)
     o = min(steps[-1], key=lambda k: steps[-1][k][0])
     for n, step in zip(notes[::-1], steps[::-1]):

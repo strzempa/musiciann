@@ -1,6 +1,7 @@
 """What is heard in a bar: a table of notes for reading the chords, and a rating of whether a written chord matches the recording."""
 
 import json
+import os
 import pickle
 import re
 from collections import defaultdict
@@ -13,7 +14,7 @@ INTERVALS = [
     ("maj7", [0, 4, 7, 11]), ("m7b5", [0, 3, 6, 10]), ("ø", [0, 3, 6, 10]), ("dim", [0, 3, 6, 9]),
     ("7sus(b9)", [0, 1, 5, 7, 10]), ("7sus", [0, 5, 7, 10]), ("7alt", [0, 1, 3, 4, 8, 10]),
     ("7(b5)", [0, 4, 6, 10]), ("7b5", [0, 4, 6, 10]), ("7b9", [0, 1, 4, 7, 10]), ("7(b9)", [0, 1, 4, 7, 10]),
-    ("m6", [0, 3, 7, 9]), ("m", [0, 3, 7, 10]), ("7", [0, 4, 7, 10]), ("6", [0, 4, 7, 9]), ("", [0, 4, 7]),
+    ("7(#5)", [0, 4, 8, 10]), ("5", [0, 7]), ("m6", [0, 3, 7, 9]), ("m", [0, 3, 7, 10]), ("7", [0, 4, 7, 10]), ("6", [0, 4, 7, 9]), ("", [0, 4, 7]),
 ]  # fmt: skip
 
 
@@ -83,6 +84,8 @@ def main_check(argv):
     print(f"written notes that match the recording (second detector): {ok}/{tot} = {ok / tot:.0%}, ignoring the octave {near / tot:.0%}; bars to check:", sorted(bad))  # fmt: skip
 
     sources = ((load(w, "pno"), 1), (load(w, "trp"), 0.6), ([(n[0], n[1], n[2], 1) for n in load(w, "notes")], 0.8))
+    if os.path.exists(f"{w}/gtr.pkl"):
+        sources += ((load(w, "gtr"), 1),)
     total = defaultdict(lambda: np.zeros(12))
     for m, chords in json.load(open(f"{w}/chords.json")).items():
         k = 4 * (int(m) - 1)
@@ -92,5 +95,7 @@ def main_check(argv):
             for ev, g in sources:
                 total[name] += g * weights(ev, a, b)
     for name, v in total.items():
+        if not v.any():
+            continue
         share, rank = chord_fit(v, *parse_chord(name))
         print(f"{name:10s} in the chord {share:.0%}, rank among 12 transpositions: {rank}  strongest: {' '.join(FLAT[i] for i in np.argsort(-v)[:6])}")  # fmt: skip
