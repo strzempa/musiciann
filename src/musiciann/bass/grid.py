@@ -123,6 +123,22 @@ def from_clicks(x, sr, labels):
     return times[times > one - 0.05]
 
 
+def reach_the_bass(beats, starts, bpb=4, upbeat=4):
+    """Whole bars before and after the clicks, at the same tempo, when the bass plays there (an intro or an ending without drums)."""
+    beats = list(beats)
+    if len(beats) <= 2 * bpb or not len(starts):
+        return np.array(beats)
+    first, last = np.diff(beats[: 4 * bpb]).mean(), np.diff(beats[-4 * bpb :]).mean()
+    if beats[0] - min(starts) > upbeat * first:
+        while beats[0] - min(starts) > 0.3 * first and beats[0] - bpb * first > -0.3 * first:
+            beats = [beats[0] - first * k for k in range(bpb, 0, -1)] + beats
+    while max(starts) > beats[-1] - 0.3 * last:
+        beats.append(beats[-1] + last)
+    while (len(beats) - 1) % bpb:
+        beats.append(beats[-1] + last)
+    return np.array(beats)
+
+
 def write_back(w, beats, song, n, sr):
     d = f"{w}/D"
     bpb = song.get("beats_per_bar", 4)
@@ -159,7 +175,14 @@ def main(argv):
     if song.get("anchors"):
         beats = from_anchors(envelope(a.work), song)
     else:
-        beats = from_clicks(x, sr, read_labels(path(f"{a.work}/D", "Bars.txt")))
+        labels = sorted(read_labels(path(f"{a.work}/D", "Bars.txt")))
+        beats = from_clicks(x, sr, labels)
+        starts = [n[0] for n in pickle.load(open(f"{a.work}/notes.pkl", "rb"))] if os.path.exists(f"{a.work}/notes.pkl") else []
+        bpb = song.get("beats_per_bar", 4)
+        counted = labels[0][2].strip() != "1"  # with a count-in, bar 1 stays bar 1 and a longer upbeat falls on the count-in
+        clicks, beats = len(beats), reach_the_bass(beats, starts, bpb, bpb if counted else 1.6)
+        if len(beats) > clicks:
+            print("beats added where the bass plays without the metronome:", len(beats) - clicks)
     np.save(f"{a.work}/B.npy", beats)
     print("beats", len(beats), "bars", (len(beats) - 1) / song.get("beats_per_bar", 4))
     if a.write:

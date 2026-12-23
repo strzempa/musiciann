@@ -195,3 +195,68 @@ def test_the_tab_uses_the_tuning_of_the_song():
     low = lambda song: engrave.lilypond([], song, np.arange(17) * 0.5).split("stringTuning <")[1].split(">")[0]
     assert low(SONG) == "e,, a,, d, g,"
     assert low(SONG | {"tuning_midi": [26, 33, 38, 43]}) == "d,, a,, d, g,"
+
+
+# ---------- the right octave ----------
+def tone(f, harmonics, sr=4410):
+    t = np.arange(sr) / sr
+    return sum(a * np.sin(2 * np.pi * f * k * t) for k, a in harmonics.items())
+
+
+def test_a_weak_fundamental_gives_the_lower_octave():
+    low = tone(27.5, {1: 0.05, 2: 1, 3: 0.6, 4: 0.7, 5: 0.5})  # A0, heard as A1
+    assert pitch.octave_lower(low, 4410, [[0, 1, 33, 0.8, True]]) == [[0, 1, 21, 0.8, True]]
+
+
+def test_a_real_note_and_a_power_chord_stay():
+    note, fifth = tone(55, {1: 1, 2: 0.7, 3: 0.4}), tone(82.5, {1: 1, 2: 0.5})
+    for y in (note, note + fifth):
+        assert pitch.octave_lower(y, 4410, [[0, 1, 33, 0.8, True]])[0][2] == 33
+
+
+def test_a_note_written_on_the_third_harmonic_goes_down():
+    t, heard = np.arange(0, 1, 0.01), lambda hz: np.full(100, float(hz))
+    third = [[0, 1, 52, 0.8, False]]  # E3 = 3 × A1
+    loud_third = tone(55, {1: 0.3, 2: 0.4, 3: 1, 4: 0.2})
+    assert pitch.off_the_third(loud_third, 4410, third, t, heard(55)) == [[0, 1, 33, 0.8, True]]
+    real = tone(165, {1: 1, 2: 0.5})
+    assert pitch.off_the_third(real, 4410, third, t, heard(55)) == third  # pyin alone is not enough
+    assert pitch.off_the_third(loud_third, 4410, third, t, heard(165)) == third  # neither is the sound alone
+
+
+def test_the_second_detector_decides_the_octave_above_the_open_e():
+    t, heard = np.arange(0, 1, 0.01), lambda hz: np.full(100, float(hz))
+    octave = lambda p, hz: pitch.octave_by_ear([[0, 1, p, 0.8, False]], t, heard(hz))[0][2]
+    assert octave(45, 55) == 33 and octave(57, 55) == 33
+    assert octave(33, 55) == 33 and octave(40, 55) == 40  # right already; another note is not an octave
+    assert octave(38, 36.7) == 38  # D1, below the open E
+
+
+def test_single_low_notes_are_mistakes_but_a_low_string_is_not():
+    notes = [[k, k + 1, p, 0.8, True] for k, p in enumerate([22] + [30, 33] * 20 + [24] * 6)]
+    assert [n[2] for n in pitch.lift_strays(notes)] == [34] + [30, 33] * 20 + [24] * 6
+    assert [n[2] for n in pitch.lift_strays(notes[:-6])] == [34] + [30, 33] * 20
+
+
+def test_nothing_is_lower_than_a_known_lowest_string():
+    notes = [[k, k + 1, p, 0.8, True] for k, p in enumerate([26] * 20 + [28, 33])]
+    assert {n[2] for n in pitch.lift_strays(notes, 28)} == {38, 28, 33}
+
+
+def test_a_string_below_b_has_to_be_used_often():
+    notes = lambda k: [[0, 1, p, 0.8, True] for p in [33] * 400 + [21] * k]
+    assert min(n[2] for n in pitch.lift_strays(notes(8))) == 33
+    assert min(n[2] for n in pitch.lift_strays(notes(20))) == 21
+
+
+def test_the_grid_reaches_an_intro_and_an_ending_without_drums():
+    beats = 10 + np.arange(17) * 0.5
+    b = grid.reach_the_bass(beats, [4.02, 12.0, 19.0])
+    assert b[0] == pytest.approx(4.0) and b[-1] == pytest.approx(20.0) and (len(b) - 1) % 4 == 0
+    assert list(grid.reach_the_bass(beats, [9.2, 12.0, 17.0])) == list(beats)  # an upbeat needs no bar
+    assert grid.reach_the_bass(beats, [8.5, 17.0], upbeat=1.6)[0] == pytest.approx(8.0)
+
+
+def test_a_different_tuning_is_written_under_the_title():
+    assert engrave.tuning_line({}) == []
+    assert engrave.tuning_line({"tuning_midi": [24, 29, 34, 39]})[0][1] == "C – F – Bb – Eb"

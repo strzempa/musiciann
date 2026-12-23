@@ -119,3 +119,10 @@ def test_low_notes_change_the_tuning(work, lowest, strings):
     pickle.dump([(0, 1, lowest, 0.8, True), *notes], open(work / "notes.pkl", "wb"))
     draft.main([str(work)])
     assert song(work).get("tuning_midi") == strings
+
+
+def test_a_low_line_gets_the_strings_that_leave_the_most_open():
+    line = lambda *ps: [(0, 1, p, 0.8, True) for p in ps]
+    assert draft.tuning(line(24, 29, 34, 39)) == [24, 29, 34, 39]  # everything four semitones down
+    assert draft.tuning(line(24, 31, 36, 41)) == [24, 31, 36, 41]  # drop C
+    assert draft.tuning(line(23, 28, 33, 38, 43)) == [23, 28, 33, 38, 43]  # five strings

@@ -7,6 +7,7 @@ import subprocess
 import numpy as np
 
 from ..env import LILYPOND
+from ..theory import note_name
 from .score import EADG
 
 SHARPS = ["c", "cis", "d", "dis", "e", "f", "fis", "g", "gis", "a", "ais", "b"]
@@ -119,6 +120,12 @@ def box(letter, text):
     return f'\\line {{ \\bold \\box \\pad-markup #0.3 "{letter}" "{text}" }}'
 
 
+def tuning_line(song):
+    """The strings, from the lowest, when they are not EADG: without them the tablature cannot be played."""
+    strings = song.get("tuning_midi", EADG)
+    return [] if list(strings) == EADG else [["Tuning (from the lowest string):", " – ".join(note_name(p)[:-1] for p in strings)]]
+
+
 def lilypond(notes, song, beats):
     """The whole .ly file."""
     n_beats = len(beats) - 1
@@ -156,7 +163,7 @@ def lilypond(notes, song, beats):
     chord_line = "\n".join(chords(m, 0.5, False) for m in span)
     charts = "\n".join(chart(box(l, t), range(a, b + 1)) for l, t, a, b in song.get("chart", []))
     head = " \\vspace #0.3 ".join(
-        "\\line { " + (f'\\bold "{h[0]}" ' if h[0] else "") + f'"{h[1]}" }}' for h in song.get("header_lines", [])
+        "\\line { " + (f'\\bold "{h[0]}" ' if h[0] else "") + f'"{h[1]}" }}' for h in [*tuning_line(song), *song.get("header_lines", [])]
     )
     return f'''\\version "2.24.0"
 #(set-global-staff-size 17)

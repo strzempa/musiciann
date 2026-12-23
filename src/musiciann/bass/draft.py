@@ -15,6 +15,7 @@ import numpy as np
 from ..chords import QL, best, chroma, decode
 from ..labels import read_parts
 from ..theory import FLAT, SHARP
+from .score import EADG
 
 TYPES = [*QL, ("", [0, 4, 7], 1.06), ("-", [0, 3, 7], 1.06), ("5", [0, 7], 0.9)]  # triads: rock rarely plays the seventh
 # lead sheet symbol → symbol of the bass tab
@@ -171,8 +172,26 @@ def form(secs, ch, n_bars):
 
 
 def tuning(bass):
-    """Strings for a bass line below E: drop D, or everything a semitone down; None when the usual EADG is enough."""
-    return {26: [26, 33, 38, 43], 27: [27, 32, 37, 42]}.get(min((n[2] for n in bass), default=28))
+    """Strings for a bass line that goes below E; None when the usual EADG is enough.
+
+    The lowest note is the lowest string. All strings can be lower by the same amount, or the lowest one by two semitones more
+    ("drop"), or there is a fifth string. Of these, the one that is the easiest to play and uses the most open strings."""
+    low = min((n[2] for n in bass), default=EADG[0])
+    if low >= EADG[0]:
+        return None
+    flat = lambda k: [p - k for p in EADG]
+    options = [flat(28 - low), [low, *flat(26 - low)[1:]]] if low <= 26 else [flat(28 - low)]
+    if low <= 23:
+        options = [[low, *flat(k)] for k in {max(0, 23 - low), max(0, 21 - low)}]
+    if low == 26:
+        options.reverse()  # drop D is more common than everything a tone down
+    return min(options, key=lambda strings: effort(bass, strings))
+
+
+def effort(bass, strings):
+    """How hard the line is on these strings: far frets cost, open strings help."""
+    frets = [min((n[2] - o for o in strings if n[2] >= o), default=24) for n in bass]
+    return round(sum(max(0, f - 4) + (f > 0) for f in frets) / len(frets), 2)
 
 
 def names(directory):

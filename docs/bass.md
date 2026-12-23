@@ -13,7 +13,7 @@ too many or too few, and the chords of a song with a pedal bass.
 | `title`, `composer`, `performer` | heading |
 | `key` | key in LilyPond notation, e.g. `"g \\major"` (default `"c \\minor"`) |
 | `beats_per_bar` | beats per bar when working out the grid; the PDF assumes 4/4 |
-| `tuning_midi` | strings from the lowest, EADG = `[28, 33, 38, 43]` |
+| `tuning_midi` | strings from the lowest, EADG = `[28, 33, 38, 43]`; five strings work too |
 | `bass_enters_beat` | first beat of the bass; earlier notes are leaks |
 | `anchors` | `[[from_s, to_s, bars], …]`: seconds of certain downbeats; `bars` = 0 when the number is unknown |
 | `grid_head`, `grid_tail` | `[[from_s, to_s, count], …]`: extra beats before and after |

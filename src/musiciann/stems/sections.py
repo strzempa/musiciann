@@ -139,6 +139,12 @@ def cluster(chroma, mfcc, edges, k=0):
     return KMeans(n_clusters=k, n_init=20, random_state=0).fit_predict(evecs[:, :k] / (norm[:, k - 1 : k] + 1e-9)), k
 
 
+def bar_edges(bars, end):
+    """Bar starts and the end of the last bar; a bar that starts right at the end of the recording is left out."""
+    bars = [b for b in bars if b < end - 0.25]
+    return bars + [min(end, bars[-1] + np.median(np.diff(bars)))]
+
+
 def main(argv):
     ap = argparse.ArgumentParser(prog="musiciann sections", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("dir")
@@ -153,7 +159,7 @@ def main(argv):
     inst, voc = load("Backing"), load("Vocals")
     n = min(len(inst), len(voc))
     mix = inst[:n] + voc[:n]
-    edges = bars + [min(n / SR, bars[-1] + np.median(np.diff(bars)))]
+    edges = bar_edges(bars, n / SR)
     chroma = librosa.feature.chroma_cqt(y=mix, sr=SR, hop_length=HOP)
     mfcc = librosa.feature.mfcc(y=mix, sr=SR, hop_length=HOP, n_mfcc=20)[1:]
     level = lambda y: 20 * np.log10([np.sqrt(np.mean(y[int(s * SR) : int(e * SR)] ** 2) + 1e-12) for s, e in zip(edges[:-1], edges[1:])])
