@@ -98,3 +98,14 @@ def test_dry_run_writes_nothing(stems):
     before = snapshot(d)
     count_in.main([str(d), "--dry-run"])
     assert snapshot(d) == before
+
+
+def test_downbeat_two_beats_off_is_moved_and_the_pickup_disappears():
+    clicks = [0.4 + 0.5 * k for k in range(40)]
+    wrong = clicks[2::4]
+    assert count_in.make_plan(clicks, wrong, 0.3).pickup == 2
+    right = count_in.move_downbeat(clicks, wrong, 2)
+    assert right == clicks[0::4]
+    assert count_in.move_downbeat(clicks, wrong, -2) == right
+    p = count_in.make_plan(clicks, right, 0.3)
+    assert p.pickup == 0 and len(p.added) == 4 and p.bars[0] == 0.4

@@ -66,7 +66,9 @@ $M metronome "03 Drums.wav" "08 Metronome.wav" --kick "drums/03a Kick.wav" \
   so it also fits recordings made without a click. Sunday: 114.8 BPM (112–117), 561 beats, 100% of clicks within ±40 ms of the drum hits.
 - Downbeat: the position with the highest kick − snare + 2×crash score. Sunday: snare on 2/4 (0.68/0.64 vs 0.05), kick on 1/3, crash 0.30 on 1 vs 0.24 on 3.
   The drum stem alone (frequency bands) was consistently wrong (2 or 4), so the metronome ALWAYS uses the DrumSep parts. Without them: downbeat = 1st beat + a warning.
-  On "!! downbeat uncertain", or a groove that is not rock (reggae, half-time), check by ear and shift the labels if needed.
+  On "!! downbeat uncertain", or a groove that is not rock (reggae, half-time), check by ear and shift it: `$M count-in "<folder>" --redo --move-downbeat N`, then `$M sections`.
+  A wrong downbeat can come without a warning (a fast gallop with crashes on 3: two beats off, and a pickup in the count-in that is not in the song).
+  Signs: verses that are not 8 or 16 bars long, sections starting in the middle of a phrase. With a Guitar Pro tab, `$M compare` checks it (skill bass-tab).
 - **Double tempo** (`--tempo auto|keep|half`, default auto): in a slow groove beat_track picks up the hi-hat eighths. BSSM: 147.7 BPM, snare only on position
   3 of 4 (profile 0.15/0.09/0.75/0.04). Auto: when the snare has one position ≥3× stronger than the second and tempo >110, every other beat stays (the snare's parity).
   After the fix BSSM: 73.8 BPM, kick on 1/3, snare on 2/4 (0.75/0.74), 94% of clicks within ±40 ms. Sunday unchanged.

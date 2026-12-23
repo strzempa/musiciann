@@ -68,6 +68,13 @@ def make_plan(clicks, downs, music, sticks=False, bars=1):
                 bar, bpb, c[0] - max(one, ci))  # fmt: skip
 
 
+def move_downbeat(clicks, downs, beats):
+    """Bar starts moved by a number of beats: for a metronome that took beat 3 for the downbeat, 2."""
+    _, bpb = grid(clicks, downs)
+    first = int(np.argmin(np.abs(np.asarray(clicks) - downs[0])))
+    return list(clicks[(first + beats) % bpb :: bpb])
+
+
 def first_sound(y, sr, thr=None):
     """(second, threshold in dB): start of sound, when two blocks in a row exceed the threshold."""
     n = len(y) // BLOCK
@@ -160,8 +167,17 @@ def main(argv):
     ap.add_argument("--bars", type=int, default=1)
     ap.add_argument("--dry-run", action="store_true")
     ap.add_argument("--redo", action="store_true", help="undo the previous count-in and work it out again")
+    ap.add_argument(
+        "--move-downbeat",
+        type=int,
+        default=0,
+        metavar="N",
+        help="the downbeat is N beats later (or earlier); use with --redo, then run `sections`",
+    )
     ap.add_argument("--legacy-added", type=int, help="for a count-in without a copy: how many clicks were added then")
     a = ap.parse_args(argv)
+    if a.move_downbeat and a.dry_run:
+        raise SystemExit("!! --move-downbeat rewrites Bars.txt, so it does not go with --dry-run")
     F = Folder(a.dir)
     if os.path.exists(F.mark):
         if not a.redo:
@@ -173,6 +189,9 @@ def main(argv):
     downs = [s for s, _, _ in read_labels(F.bars)]
     if len(clicks) < 8 or len(downs) < 3:
         raise SystemExit("!! not enough clicks/bars")
+    if a.move_downbeat:
+        downs = move_downbeat(clicks, downs, a.move_downbeat)
+        write_labels(F.bars, [(t, t, k) for k, t in enumerate(downs, 1)])
     bar, bpb = grid(clicks, downs)
     start, thr = first_sound(F.total(*(f"0{k}" for k in range(1, 8))), sr)
     rest, _ = first_sound(F.total("01", "02", "04", "05", "06", "07"), sr, thr)
