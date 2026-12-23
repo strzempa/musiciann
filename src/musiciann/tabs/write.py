@@ -9,6 +9,7 @@ import os
 import pickle
 import shutil
 import subprocess
+import tempfile
 import unicodedata
 
 import numpy as np
@@ -65,13 +66,16 @@ def bass_line(notes, n_bars, cuts):
 
 
 def drum_line(score, n_bars):
-    """Bar by bar [(position, length, drums)] from {(beat, position): drums}: each hit lasts until the next one or the end of the beat."""
+    """Bar by bar [(position, length, drums)] from {(beat, position): drums}: each hit lasts until the next one or the end of the beat;
+    a triplet is three equal notes."""
     bars = []
     for bar in range(n_bars):
         out = []
         for beat in range(4):
             at = sorted(s for s in range(12) if score.get((4 * bar + beat, s)))
             stops = [*([] if at and at[0] == 0 else [0]), *at, 12]
+            if set(at) & {4, 8} and not set(at) & {3, 6, 9}:
+                stops = [0, 4, 8, 12]  # always three equal notes: MuseScore miscounts a triplet made of an eighth and a quarter
             out += [(12 * beat + a, b - a, score.get((4 * bar + beat, a), set())) for a, b in zip(stops, stops[1:])]
         bars.append([(0, BAR, set())] if not any(d for _, _, d in out) else out)
     return bars
@@ -175,7 +179,14 @@ def musescore(file):
         return None
     out = os.path.splitext(file)[0] + ".mscz"
     subprocess.run([program, "--gp-linked", "-o", out, file], capture_output=True, timeout=120)
-    return out if os.path.exists(out) else None
+    if not os.path.exists(out):
+        return None
+    with tempfile.TemporaryDirectory() as d:  # it writes scores that it then refuses to open, without a word
+        if subprocess.run([program, "-o", f"{d}/check.mid", out], capture_output=True, timeout=120).returncode:
+            os.remove(out)
+            print("!! MuseScore could not open its own version of this file, so there is no .mscz")
+            return None
+    return out
 
 
 def main(argv):

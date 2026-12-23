@@ -60,7 +60,8 @@ def hits(stems):
 
     out = {}
     for name, (letter, quieter, share, *_) in KIT.items():
-        found = glob.glob(os.path.join(glob.escape(path(stems, "drums")), f"03{letter} *.flac"))
+        base = os.path.join(glob.escape(path(stems, "drums")), f"03{letter} *")
+        found = glob.glob(base + ".flac") or glob.glob(base + ".wav")
         out[name] = pick(attacks(librosa.load(found[0], sr=SR, mono=True)[0]), quieter, share) if found else []
     crash = np.array([t for t, _ in out["crash"]])
     for name in ("hihat", "ride"):  # one hand, one cymbal
@@ -77,6 +78,8 @@ def main_transcribe(argv):
     if not os.path.exists(f"{w}/D"):
         os.symlink(os.path.abspath(stems), f"{w}/D")
     out = hits(stems)
+    if not any(out.values()):
+        raise SystemExit(f"!! no hits: is there anything in {path(stems, 'drums')}?")
     pickle.dump(out, open(f"{w}/drums.pkl", "wb"))
     print(", ".join(f"{name} {len(v)}" for name, v in out.items()))
 

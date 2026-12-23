@@ -60,3 +60,14 @@ def test_page_has_the_sections_and_midi_the_time_of_the_recording(tmp_path, monk
         if m.type == "note_on":
             starts.append((t / 960, m.note))
     assert starts == [(1.0, 36), (1.5, 38)]
+
+
+def test_wav_stems_are_read_too(tmp_path):
+    import soundfile as sf
+
+    (tmp_path / "drums").mkdir()
+    y = np.zeros(2 * drums.SR)
+    y[drums.SR : drums.SR + 1500] = 0.5 * np.random.default_rng(0).normal(size=1500) * np.exp(-np.arange(1500) / 300)
+    sf.write(tmp_path / "drums/03a Kick.wav", y, drums.SR)
+    found = drums.hits(str(tmp_path))
+    assert [round(t, 1) for t, _ in found["kick"]] == [1.0] and found["snare"] == []

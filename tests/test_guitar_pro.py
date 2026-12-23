@@ -75,16 +75,27 @@ def test_command_works_without_drums_and_with_five_strings(tmp_path, capsys, mon
 
 
 def test_musescore_gets_the_tablature_too(tmp_path, monkeypatch):
-    calls = []
+    calls, broken = [], []
 
     def run(command, **_):
         calls.append(command)
-        open(command[3], "w").close()
+        if "--gp-linked" in command:
+            open(command[3], "w").close()
+        return type("R", (), {"returncode": 40 if broken and "--gp-linked" not in command else 0})()
 
     monkeypatch.setattr(write.shutil, "which", lambda name: "/bin/mscore")
     monkeypatch.setattr(write.subprocess, "run", run)
     assert write.musescore(str(tmp_path / "a.gp5")) == str(tmp_path / "a.mscz")
-    assert calls == [["/bin/mscore", "--gp-linked", "-o", str(tmp_path / "a.mscz"), str(tmp_path / "a.gp5")]]
+    assert calls[0] == ["/bin/mscore", "--gp-linked", "-o", str(tmp_path / "a.mscz"), str(tmp_path / "a.gp5")]
+    broken.append(True)
+    assert write.musescore(str(tmp_path / "a.gp5")) is None and not (tmp_path / "a.mscz").exists()
     monkeypatch.setattr(write.shutil, "which", lambda name: None)
     monkeypatch.setattr(write.glob, "glob", lambda pattern: [])
     assert write.musescore(str(tmp_path / "a.gp5")) is None
+
+
+def test_triplets_are_three_equal_notes_and_other_beats_stay_long():
+    line = write.drum_line({(0, 4): {"snare"}, (1, 0): {"kick"}, (1, 8): {"kick"}, (2, 6): {"snare"}}, 1)[0]
+    assert [(t, d, bool(hit)) for t, d, hit in line] == [
+        (0, 4, False), (4, 4, True), (8, 4, False), (12, 4, True), (16, 4, False), (20, 4, True), (24, 6, False), (30, 6, True), (36, 12, False),
+    ]  # fmt: skip
