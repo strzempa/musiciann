@@ -9,3 +9,4 @@ if [ ! -x "$N" ]; then
   uv pip install -q -p "$N" --no-deps basic-pitch
 fi
 [ -d "$STEM_HOME/lilypond" ] || uv pip install -q -p "$N" --python-platform x86_64-apple-darwin --target "$STEM_HOME/lilypond" --no-deps lilypond
+[ -d "$(echo "$STEM_HOME"/notes-venv/lib/python3*/site-packages/guitarpro)" ] || uv pip install -q -p "$N" pyguitarpro  # added later: older installations get it here

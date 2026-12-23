@@ -3,7 +3,7 @@
 **Turn any recording into something you can play along with.**
 
 Give it a song. You get every instrument on its own track, a click that follows the real drummer, a count-in, and the sections marked in color.
-Mute the bass and be the bass player. If you want something to read, it also writes a bass tab or a one-page lead sheet.
+Mute the bass and be the bass player. If you want something to read, it also writes a bass tab, a drum part or a one-page lead sheet.
 
 ![A lead sheet made by musiciann, from invented music](docs/images/lead-sheet.png)
 
@@ -15,6 +15,8 @@ Ready-made backing tracks often lack the song you want, the click, or the option
 |---|---|---|
 | practice or perform with a band behind you | separate tracks, metronome, count-in and an Audacity project | one command, then some waiting |
 | learn a bass line | PDF with notes, tablature and chords, plus MIDI | check the proposed chords and form |
+| read the drum part | PDF in drum notation, plus MIDI | check the cymbals and toms |
+| play the notes and correct them | Guitar Pro file (.gp5) with bass, chords and drums | open it in Guitar Pro, MuseScore or TuxGuitar |
 | have the tune on one page | lead sheet in a handwritten style (PDF, PNG, MIDI) | correct the automatic draft |
 
 It runs on your own computer: recordings are not uploaded anywhere. Only the programs and models are downloaded.
@@ -134,6 +136,25 @@ Your changes are safe: `bass draft` fills in only what is missing, unless you ad
 
 All fields, and what to do when the beats are wrong: [docs/bass.md](docs/bass.md).
 
+## Write a drum part
+
+It uses the same work folder as the bass tab, after `bass transcribe` and `bass grid`:
+
+```bash
+bin/musiciann drums transcribe "My Song - stems" work
+bin/musiciann drums engrave work                       # work/drums.pdf and work/drums.mid
+```
+
+Kick and snare are a usable draft; hi-hat, toms and cymbals need checking by ear. Details: [docs/parts.md](docs/parts.md).
+
+## Open it in Guitar Pro
+
+```bash
+bin/musiciann guitar-pro work                          # work/<title>.gp5
+```
+
+Bass with frets, chord names, sections and (after `drums transcribe`) drums, for Guitar Pro or the free MuseScore Studio and TuxGuitar.
+
 ## Write a lead sheet
 
 **You know the tune:** write it in a small text file and render it. This is a complete example:
@@ -176,7 +197,11 @@ Lead sheet drafts, measured against printed music:
 
 Most of these recordings were also used for tuning, so a new song may come out worse.
 The bass tab assumes 4/4 and has no triplets. The chords proposed for it had the right root in 62% of half bars, and also the right type in 44%,
-on seven jazz recordings. Songs built on repeated riffs come out better, but that has not been measured.
+on seven jazz recordings. In 24 rock songs the root agreed with the bass of published tabs in 81% of the places.
+
+Bass and drums were compared with fan-made Guitar Pro tabs. Of the bass notes found in both, 86% had the right name and 65% also the right octave;
+about two thirds of the kick and snare hits were found. Have a tab yourself? `bin/musiciann compare work "Song.gp4"` shows how well your song came out.
+All results: [docs/parts.md](docs/parts.md).
 
 ## Use it through Claude Code
 
@@ -206,7 +231,7 @@ The tests use synthetic sounds, so they need no models, Audacity or recordings. 
 - `layout.py` also knows the Polish file names used by earlier versions, so old folders keep working.
 
 Splitting uses [audio-separator](https://github.com/nomadkaraoke/python-audio-separator) with RoFormer, Demucs and DrumSep models; notes come from
-[basic-pitch](https://github.com/spotify/basic-pitch) and [librosa](https://librosa.org); the tab is engraved by [LilyPond](https://lilypond.org).
+[basic-pitch](https://github.com/spotify/basic-pitch) and [librosa](https://librosa.org); Guitar Pro files are read by [PyGuitarPro](https://github.com/Perlence/PyGuitarPro); the notes are engraved by [LilyPond](https://lilypond.org).
 
 Recordings and transcriptions of real songs are under copyright: use music you are allowed to use, and keep it out of the repo.
 The folder `songs/` is a good place for your recordings and stems: git ignores it.

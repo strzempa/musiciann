@@ -1,6 +1,6 @@
 ---
 name: bass-tab
-description: Makes a PDF with chords, the bass line in notation and EADG tablature, plus a MIDI of the bass, from the finished stems of a song (stem-split). Use when the user asks (usually in Polish) for a "tab / tabulatura basu", "akordy", "nuty", "sheet music" or "lead sheet" of a song. For every new song ask FIRST whether to make a PDF at all; never create one by default when making a backing track.
+description: Makes a PDF with chords, the bass line in notation and EADG tablature, plus a MIDI of the bass, from the finished stems of a song (stem-split); also a drum part (PDF + MIDI), and a comparison with Guitar Pro tabs. Use when the user asks (usually in Polish) for a "tab / tabulatura basu", "nuty perkusji", "akordy", "nuty", "sheet music" or "lead sheet" of a song. For every new song ask FIRST whether to make a PDF at all; never create one by default when making a backing track.
 ---
 
 # Chords, notes and a bass tab from a recording
@@ -36,13 +36,29 @@ $M bass score "$W" && $M bass engrave "$W" && $M bass check "$W"   # bass.pdf, b
 3. Render the pages to PNG (pymupdf) and **look at them**. Save to `<stems folder>/nuty/` (PDF, MIDI, song.json, bass.ly).
 4. Give the user the result of `bass check` and the bars to check. This is an automatic transcription, not a published edition.
 
+## Drums and Guitar Pro tabs
+- Drum part, in the same work folder after `bass grid`: `$M drums transcribe "<stems folder>" <work>`, `$M drums engrave <work>` → `drums.pdf`, `drums.mid`.
+- Guitar Pro file to play and correct (bass, chords, sections, drums): `$M guitar-pro <work> [out.gp5]` after `bass score`; add it next to the PDF.
+  With MuseScore installed it also makes a `.mscz` with the tablature: give the user that one for MuseScore (a `.gp5` opens there without the tab).
+- When the user has a Guitar Pro tab: `$M compare <work> <file.gp4>…`. It shows typical mistakes; `docs/parts.md` has the results so far.
+  Before changing a rule, compare many songs and check the rule on songs it was not tuned on. Tabs also show the tuning and the bar lines.
+- No guitar tab: only about 28% of its notes come out right. For guitar give the chords (the root agrees with tabs in 81% of the places).
+
 ## Pitfalls
 - pyin crashes in the main stem-split venv (code 139): use `notes-venv` (the command does).
 - LilyPond has no arm64 wheel: x86_64 runs under Rosetta (installed by `bass transcribe`).
 - In `.ly` a `% no.` comment swallows the rest of the line: `}` must be on a new line.
 - No triplets: the engraving does not draw them, they come out as sixteenths. Key of the PDF: `key` in song.json (default C minor).
   The notation is quantized to eighths/sixteenths; laid-back, triplet playing looks stiffer than it sounds.
-- "notes off the neck": the bass is tuned lower; set `tuning_midi` (`bass draft` does it for D and E♭).
+- "notes off the neck": the bass is tuned lower; set `tuning_midi` (`bass draft` proposes strings down to A0, also five of them; check them against the real tuning).
+- The wrong harmonic: basic-pitch often writes the third harmonic (19 semitones too high) or an octave of a distorted or plucked bass.
+  `bass clean` corrects both, with pyin as the judge. Checked against 32 published Guitar Pro tabs: when the two differ by an octave
+  from the open E up, pyin is right 1260 times, the written note 179 times. Below E it is a coin toss (293 to 237): only the harmonics
+  (1.5, 2.5, 3.5 × f) move a note there. 1.5 alone is a fifth of a power chord, not proof (Toxicity).
+- Fast repeated notes come out as one long note (Ace of Spades, Wishmaster, All My Life). Splitting at the string attacks was measured and
+  rejected: it finds 4-9% more notes and adds more false ones.
+- `bass check` compares with pyin, which now also decides the pitch: it is not an independent test. Tabs of the song are.
+- Old `.aup3` projects without stems: the audio can be read straight from the file (sqlite, `sampleblocks`), read-only, without Audacity.
 - `bass check`: the rank of a chord among its 12 transpositions tests the root and type; >1 = uncertain chord.
 
 ## History
@@ -50,3 +66,5 @@ $M bass score "$W" && $M bass engrave "$W" && $M bass check "$W"   # bass.pdf, b
   by a second detector, which also took part in choosing the notes, so it is not a fully independent test.
 - 2026-12-23: a page with the melody in Real Book style → separate skill `real-book`, with corrected chords of the Stańko theme (bars 1–2).
 - 2026-12-23: moved to the repo `~/musiciann`, translated and renamed from `nuty-bas-akordy`.
+- 2026-12-23: the whole song list at once (58 songs): `bass draft`, low tunings, octave correction.
+- 2026-12-23: compared with Guitar Pro tabs of 32 songs: third-harmonic and octave rules in `bass clean`.

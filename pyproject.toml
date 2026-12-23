@@ -1,10 +1,10 @@
 [project]
 name = "musiciann"
 version = "0.1.0"
-description = "Turns a recording into stems, an Audacity project, a bass tab and a lead sheet"
+description = "Turns a recording into stems, an Audacity project, a bass tab, a drum part and a lead sheet"
 readme = "README.md"
 requires-python = ">=3.11"
-dependencies = ["librosa>=0.10", "mido", "numpy", "pymupdf", "scikit-learn", "scipy", "soundfile"]
+dependencies = ["librosa>=0.10", "mido", "numpy", "pyguitarpro", "pymupdf", "scikit-learn", "scipy", "soundfile"]
 
 [project.scripts]
 musiciann = "musiciann.cli:main"

@@ -10,11 +10,25 @@ dist/
 *.flac
 *.opus
 *.m4a
+*.aac
+*.ogg
+*.aif
+*.aiff
+*.wma
 *.aup3*
 *.pkl
 *.npy
 *.npz
 *.mid
+*.midi
+# published tabs and our own transcriptions in tab programs
+*.gp
+*.gp[345x]
+*.gpx
+*.mscz
+*.mscx
+*.musicxml
+*.mxl
 *.pdf
 *.png
 # the user's own recordings, stems and transcriptions; the only example in the repo is made up
