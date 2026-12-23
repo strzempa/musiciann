@@ -93,3 +93,14 @@ def test_downbeat_of_the_tab_is_compared_with_ours():
     assert compare.downbeat_offset([2.0 * k + 1.03 for k in range(18)], ours, 4) == (2, 1.0)
     assert compare.downbeat_offset([2.0 * k - 0.04 for k in range(1, 18)], ours, 4) == (0, 1.0)
     assert compare.downbeat_offset([], ours, 4) == (0, 0.0)
+
+
+def test_a_recording_tuned_between_two_notes_gets_the_other_direction():
+    from collections import Counter
+
+    from musiciann.tabs.compare import a_semitone_off
+
+    assert a_semitone_off(Counter({1: 450, 0: 9, -1: 14}), -42) == 58
+    assert a_semitone_off(Counter({-1: 450, 0: 9}), 42) == -58
+    assert a_semitone_off(Counter({0: 450, 1: 9}), -42) is None
+    assert a_semitone_off(Counter({1: 450}), 12) is None  # that far off it is no longer a question of tuning

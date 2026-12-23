@@ -27,12 +27,16 @@ $M bass table "$W"              # notes of the bass/piano/melody in every bar �
 $M bass score "$W" && $M bass engrave "$W" && $M bass check "$W"   # bass.pdf, bass.mid and the match with the recording
 ```
 `MELODY="01 Lead vocals" $M bass transcribe …` when the melody is not in 07.
+`bass transcribe` measures the tuning of the recording and works as if it were in tune. `!! almost halfway between two notes`: it cannot
+tell which way, so all notes may be a semitone off. Ask which key the song is in, or compare with a tab, and run it again with `CENTS=58` (it prints the number).
 1. **The grid matters most.** Check that the bass lands on the downbeat. The stem-split metronome can be wrong in jazz/rubato
    (Stańko: it lost beats, downbeat 1 too early). Then write `anchors` (seconds of certain downbeats and the number of bars) into `song.json`
    and `--write` BEFORE building the Audacity project. After that do not run `$M count-in --redo` or `$M sections`.
 2. **Form and chords:** `bass draft` proposes them; check every section against `bass table` and correct `song.json`. In jazz it had the right root in 62% of half bars
    and the right type in 44% (7 recordings with an answer key); on rock riffs it was much better (Sex on Fire, Easy Lover, Hysteria: the known loops). `$M sections` relies on vocals, so its form makes no sense
    for instrumental songs. Put an uncertain chord in parentheses: `(G7alt)`.
+   The PDF has the form below the title, as jazz players write it (`Form: Intro – A A B A – Outro`, `Bars: Intro 4, A 8, …`), made from `sections`:
+   equal letters must mean the same music. Do not write it again in `header_lines`.
 3. Render the pages to PNG (pymupdf) and **look at them**. Save to `<stems folder>/nuty/` (PDF, MIDI, song.json, bass.ly).
 4. Give the user the result of `bass check` and the bars to check. This is an automatic transcription, not a published edition.
 
@@ -57,6 +61,8 @@ $M bass score "$W" && $M bass engrave "$W" && $M bass check "$W"   # bass.pdf, b
   (1.5, 2.5, 3.5 × f) move a note there. 1.5 alone is a fifth of a power chord, not proof (Toxicity).
 - Fast repeated notes come out as one long note (Ace of Spades, Wishmaster, All My Life). Splitting at the string attacks was measured and
   rejected: it finds 4-9% more notes and adds more false ones.
+- A recording 10-50 cents off standard pitch (tape speed, old records) gave extra notes and, near 50, a mix of two neighbouring ones.
+  Retuning before listening: better in 11 of 12 songs with tabs that were 10-26 cents off; one 42 cents off went from 33% right names to 91%.
 - `bass check` compares with pyin, which now also decides the pitch: it is not an independent test. Tabs of the song are.
 - Old `.aup3` projects without stems: the audio can be read straight from the file (sqlite, `sampleblocks`), read-only, without Audacity.
 - `bass check`: the rank of a chord among its 12 transpositions tests the root and type; >1 = uncertain chord.

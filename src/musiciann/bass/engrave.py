@@ -126,6 +126,23 @@ def tuning_line(song):
     return [] if list(strings) == EADG else [["Tuning (from the lowest string):", " – ".join(note_name(p)[:-1] for p in strings)]]
 
 
+def form_lines(sections, n_bars):
+    """The form of the song the way jazz players write it, Intro – A A B A – Outro, and how many bars each part has."""
+    parts = []
+    for (start, name, *_), stop in zip(sections, [s[0] for s in sections[1:]] + [n_bars + 1]):
+        if parts and len(name) > 1 and parts[-1][0] == name:  # Intro Intro is one intro, A A are two sections
+            parts[-1][1] += stop - start
+        else:
+            parts.append([name, stop - start])
+    if len(parts) < 2:
+        return []
+
+    form = parts[0][0]
+    for (before, _), (name, _) in zip(parts, parts[1:]):
+        form += (" – " if len(before) > 1 or len(name) > 1 else " ") + name
+    return [["Form:", form], ["Bars:", ", ".join(f"{name} {n}" for name, n in parts)]]
+
+
 def lilypond(notes, song, beats):
     """The whole .ly file."""
     n_beats = len(beats) - 1
@@ -163,7 +180,8 @@ def lilypond(notes, song, beats):
     chord_line = "\n".join(chords(m, 0.5, False) for m in span)
     charts = "\n".join(chart(box(l, t), range(a, b + 1)) for l, t, a, b in song.get("chart", []))
     head = " \\vspace #0.3 ".join(
-        "\\line { " + (f'\\bold "{h[0]}" ' if h[0] else "") + f'"{h[1]}" }}' for h in [*tuning_line(song), *song.get("header_lines", [])]
+        "\\line { " + (f'\\bold "{h[0]}" ' if h[0] else "") + f'"{h[1]}" }}'
+        for h in [*form_lines(song["sections"], n_bars), *tuning_line(song), *song.get("header_lines", [])]
     )
     return f'''\\version "2.24.0"
 #(set-global-staff-size 17)
@@ -174,7 +192,7 @@ bassM = {{ \\key {key} \\time 4/4
  property-defaults.fonts.serif = "Helvetica Neue" property-defaults.fonts.sans = "Helvetica Neue"
  system-system-spacing = #'((basic-distance . 18) (minimum-distance . 14) (padding . 3)) last-bottom-spacing = #'((basic-distance . 6) (minimum-distance . 6) (padding . 4)) max-systems-per-page = 6 oddFooterMarkup = \\markup \\fill-line {{ \\fontsize #-3 "Automatic transcription of a recording, to be checked by ear" \\fontsize #-3 \\fromproperty #'page:page-number-string }} evenFooterMarkup = \\oddFooterMarkup print-page-number = ##f }}
 \\header {{ title = "{song["title"]}" subtitle = "chords, bass line and tablature" composer = "{song.get("composer", "")}" poet = "{song.get("performer", "")}" tagline = ##f }}
-\\bookpart {{ \\paper {{ system-system-spacing = #'((basic-distance . 9) (minimum-distance . 7) (padding . 1.5)) score-markup-spacing = #'((basic-distance . 7) (padding . 1)) markup-system-spacing = #'((basic-distance . 4) (padding . 0.5)) max-systems-per-page = 30 ragged-bottom = ##t }}
+\\bookpart {{ \\paper {{ system-system-spacing = #'((basic-distance . 9) (minimum-distance . 7) (padding . 1.5)) score-markup-spacing = #'((basic-distance . 7) (padding . 1)) markup-system-spacing = #'((basic-distance . 4) (padding . 0.5)) max-systems-per-page = 40 ragged-bottom = ##t page-breaking = #ly:minimal-breaking }}
 \\markup \\column {{ \\vspace #0.5
 {head} }}
 {charts}

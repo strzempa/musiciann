@@ -6,6 +6,7 @@ import pickle
 
 import numpy as np
 
+from ..bass.pitch import HALFWAY, cents
 from ..labels import bar_starts, read_labels
 from ..layout import path, stem
 from ..stems.count_in import Folder, grid
@@ -73,6 +74,12 @@ def check_downbeat(tab, go, stems):
         print(f'     musiciann count-in "<stems folder>" --redo --move-downbeat {off} && musiciann sections "<stems folder>"')
 
 
+def a_semitone_off(diff, c):
+    """The other way to tune the recording (cents) when most of our notes are a semitone off in the direction c points to."""
+    step = -1 if c > 0 else 1
+    return c + 100 * step if abs(c) >= HALFWAY and diff[step] > sum(diff.values()) / 2 else None
+
+
 def lowest_at_once(notes):
     """One note per moment, the lowest: bass tabs have power chords too."""
     out = {}
@@ -121,6 +128,8 @@ def main(argv):
             f"  {'bass':8s} found {r['found']:4.0%}  false {r['false']:4.0%}   right note {r['name']:4.0%}, right octave {r['octave']:4.0%}"
         )
         off = [(d, n) for d, n in r["diff"].most_common(6) if d]
+        if (way := a_semitone_off(r["diff"], cents(a.work))) is not None:
+            print(f"  !! the recording is tuned between two notes and we took the wrong one: CENTS={way:.0f} musiciann bass transcribe …")
         print(f"  {'':8s} most common mistakes in semitones: " + ", ".join(f"{d:+d} ({n}×)" for d, n in off))
     check_downbeat(tab, go, stems)
     return 0

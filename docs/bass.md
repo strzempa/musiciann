@@ -18,7 +18,7 @@ too many or too few, and the chords of a song with a pedal bass.
 | `anchors` | `[[from_s, to_s, bars], …]`: seconds of certain downbeats; `bars` = 0 when the number is unknown |
 | `grid_head`, `grid_tail` | `[[from_s, to_s, count], …]`: extra beats before and after |
 | `parts` | `[[bar, letter, description, "Color0"], …]`: sections for Audacity (`bass grid --write`) |
-| `sections` | `[[bar, letter, description], …]`: marks in the PDF |
+| `sections` | `[[bar, letter, description], …]`: marks in the PDF, and the form below the title (`Form: Intro – A A B A – Outro`) |
 | `patterns` | `{"name": [[["Cm7", 4]], [["F7", 2], ["Bb7", 2]]]}`: bars, each with symbols and numbers of beats |
 | `harmony` | `[[bar, number_of_bars, "name"], …]`: where each pattern is played; must cover every bar |
 | `chart` | `[[letter, description, from, to], …]`: chord chart on page 1 |

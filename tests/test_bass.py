@@ -260,3 +260,51 @@ def test_the_grid_reaches_an_intro_and_an_ending_without_drums():
 def test_a_different_tuning_is_written_under_the_title():
     assert engrave.tuning_line({}) == []
     assert engrave.tuning_line({"tuning_midi": [24, 29, 34, 39]})[0][1] == "C – F – Bb – Eb"
+
+
+def hz(midi):
+    return 440 * 2 ** ((np.asarray(midi, float) - 69) / 12)
+
+
+def test_tuning_is_heard_in_either_direction_and_small_offsets_are_left_alone(tmp_path):
+    played = np.repeat([28, 33, 35, 40, 43], 100)
+    for c in (-42, -25, 0, 30):
+        assert pitch.tuning(hz(played + c / 100)) == pytest.approx(c, abs=0.5)
+    assert pitch.tuning(hz(played + 0.58)) == pytest.approx(-42, abs=0.5)  # the same thing: only a person can tell
+    for c, kept in ((8, 0), (30, 30)):
+        np.savez(tmp_path / "p0.npz", t=np.arange(500.0), f=hz(played + c / 100))
+        pitch.main_tuning([str(tmp_path), ""])
+        assert pitch.cents(str(tmp_path)) == pytest.approx(kept, abs=0.5)
+
+
+def test_a_tuning_halfway_between_notes_is_reported_and_can_be_set_by_hand(tmp_path, capsys):
+    assert pitch.cents(str(tmp_path)) == 0
+    np.savez(tmp_path / "p0.npz", t=np.arange(300.0), f=hz(np.full(300, 35.58)))
+    pitch.main_tuning([str(tmp_path), ""])
+    assert "CENTS=58" in capsys.readouterr().out
+    pitch.main_tuning([str(tmp_path), "58"])
+    assert pitch.cents(str(tmp_path)) == 58 and "!!" not in capsys.readouterr().out
+
+
+def test_retuned_copy_sounds_in_tune_and_times_stay_those_of_the_original(tmp_path):
+    import soundfile as sf
+
+    sr = 44100
+    sf.write(tmp_path / "a.wav", np.sin(2 * np.pi * float(hz(45.3)) * np.arange(2 * sr) / sr), sr)
+    heard = []
+
+    def predict(file):
+        y, rate = sf.read(file)
+        f = np.abs(np.fft.rfft(y)).argmax() * rate / len(y)
+        heard.append(float(pitch.hz_to_midi(f)))
+        return [(0.0, len(y) / rate, 45, 0.5)]
+
+    assert pitch.in_tune(str(tmp_path / "a.wav"), 30, predict) == [(0.0, pytest.approx(2.0), 45, 0.5)]
+    pitch.in_tune(str(tmp_path / "a.wav"), 0, predict)
+    assert heard == [pytest.approx(45, abs=0.05), pytest.approx(45.3, abs=0.05)]
+
+
+def test_form_is_written_like_in_jazz_with_the_bars_of_every_part():
+    sections = [[1, "Intro", ""], [5, "Intro", ""], [9, "A", ""], [17, "A", "Verse"], [25, "B", ""], [33, "A", ""], [41, "Outro", ""]]
+    assert engrave.form_lines(sections, 44) == [["Form:", "Intro – A A B A – Outro"], ["Bars:", "Intro 8, A 8, A 8, B 8, A 8, Outro 4"]]
+    assert engrave.form_lines([[1, "A", ""]], 8) == []

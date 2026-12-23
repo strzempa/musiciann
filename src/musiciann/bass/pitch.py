@@ -5,6 +5,7 @@ import json
 import os
 import pickle
 import re
+import tempfile
 
 import numpy as np
 
@@ -14,6 +15,54 @@ SR, HOP, WINDOW = 22050, 256, 33  # pyin runs in pieces of WINDOW seconds, in pa
 LOWEST, E1 = 21, 28  # A0, the lowest string of a down-tuned five-string bass; E1, the lowest of a standard one
 THIRD = 0.1  # how strong the other harmonics have to be next to the third one
 ODD = 0.05  # how strong the odd harmonics have to be next to the strongest even one
+OFF, HALFWAY = 10, 35  # cents: from here a recording gets retuned (better in 11 of 12 songs with tabs); from here nobody can tell which way
+
+
+def tuning(f):
+    """How many cents the recording is above (+) or below (-) A = 440 Hz, -50 to 50, from the frequencies pyin heard."""
+    f = f[np.isfinite(f)]
+    return float(np.angle(np.exp(2j * np.pi * hz_to_midi(f)).mean()) / (2 * np.pi) * 100) if len(f) > 200 else 0.0
+
+
+def pieces(w):
+    """The pieces of pyin from the work folder, in order: (time, frequency)"""
+    parts = sorted(glob.glob(f"{glob.escape(w)}/p[0-9]*.npz"), key=lambda p: int(re.findall(r"\d+", os.path.basename(p))[0]))
+    z = [np.load(p) for p in parts]
+    return tuple(np.concatenate([q[k] for q in z]) for k in "tf")
+
+
+def main_tuning(argv):
+    """musiciann bass tuning <work folder> [cents]: how far the recording is from standard pitch → tuning.json
+    Everything after it works as if the recording were in tune. Cents given by hand win (CENTS=58 musiciann bass transcribe …)."""
+    w, given = argv[0], argv[1] if len(argv) > 1 else ""
+    c = float(given) if given else tuning(pieces(w)[1])
+    if not given and abs(c) < OFF:
+        c = 0.0
+    with open(f"{w}/tuning.json", "w") as out:
+        json.dump({"cents": round(c, 1)}, out)
+    if c:
+        print(f"the recording is {abs(c):.0f} cents {'above' if c > 0 else 'below'} standard pitch: retuned")
+    if not given and abs(c) >= HALFWAY:
+        other = c - 100 if c > 0 else c + 100
+        print(f"!! almost halfway between two notes, so all of them may be a semitone off; the other way: CENTS={other:.0f}")
+
+
+def cents(w):
+    """What main_tuning found; 0 for a work folder from before it existed."""
+    return json.load(open(f"{w}/tuning.json"))["cents"] if os.path.exists(f"{w}/tuning.json") else 0.0
+
+
+def in_tune(file, c, predict):
+    """Runs predict(file) → [(start, end, …)] on a copy played slower or faster by c cents; the times are those of the original."""
+    if not c:
+        return predict(file)
+    import soundfile as sf
+
+    y, sr = sf.read(file, dtype="float32")
+    with tempfile.TemporaryDirectory() as d:
+        rate = round(sr * 2 ** (-c / 1200))
+        sf.write(f"{d}/tuned.wav", y, rate, subtype="FLOAT")
+        return [(a * rate / sr, b * rate / sr, *rest) for a, b, *rest in predict(f"{d}/tuned.wav")]
 
 
 def main_onsets(argv):
@@ -23,7 +72,8 @@ def main_onsets(argv):
     from basic_pitch.inference import predict
 
     model = os.path.join(os.path.dirname(basic_pitch.__file__), "saved_models/icassp_2022/nmp.onnx")
-    _, _, events = predict(stem(folder, name), model, minimum_frequency=float(lo), maximum_frequency=float(hi))
+    listen = lambda file: predict(file, model, minimum_frequency=float(lo), maximum_frequency=float(hi))[2]
+    events = in_tune(stem(folder, name), cents(os.path.dirname(out) or "."), listen)
     with open(out, "wb") as f:
         pickle.dump([(float(e[0]), float(e[1]), int(e[2]), float(e[3])) for e in events], f)
     print(out, len(events))
@@ -73,7 +123,7 @@ def clean(events, t, f):
     return out
 
 
-def off_the_third(y, sr, notes, t, f):
+def off_the_third(y, sr, notes, t, f, slower=1.0):
     """Notes written on the third harmonic of the played one (an octave and a fifth, 19 semitones too high) go down.
     A distorted or plucked bass often has it louder than the fundamental. Both have to agree: pyin (t, f) hears the
     note 19 semitones lower, and the sound has at least two of the harmonics 1, 2, 4, 5, which the written note lacks."""
@@ -85,7 +135,7 @@ def off_the_third(y, sr, notes, t, f):
         if len(heard) >= max(2, 0.3 * frames) and n >= 0.08 * sr and len(x) == n:
             low = np.median(heard)
             if abs(p - 19 - hz_to_midi(low)) <= 0.6 and p - 19 >= LOWEST:
-                spectrum, step = np.abs(np.fft.rfft(x * np.hanning(n), 1 << 15)), sr / (1 << 15)
+                spectrum, step = np.abs(np.fft.rfft(x * np.hanning(n), 1 << 15)), sr * slower / (1 << 15)
                 at = lambda k: spectrum[int(k * low * 0.97 / step) : int(k * low * 1.03 / step) + 2].max()
                 if sorted(at(k) for k in (1, 2, 4, 5))[-2] > THIRD * at(3):
                     p, sure = p - 19, True
@@ -108,7 +158,7 @@ def octave_by_ear(notes, t, f):
     return out
 
 
-def octave_lower(y, sr, notes):
+def octave_lower(y, sr, notes, slower=1.0):
     """Notes written an octave too high get their real pitch. The fundamental of a low string is often weaker than its
     second harmonic; what gives it away are the odd harmonics, which the higher octave does not have (1.5, 2.5, 3.5 × f)."""
     out = []
@@ -117,7 +167,7 @@ def octave_lower(y, sr, notes):
         x = y[i : i + n]
         if LOWEST <= p - 12 <= E1 and n >= 0.12 * sr and len(x) == n:
             spectrum = np.abs(np.fft.rfft(x * np.hanning(n), 1 << 16)) ** 2
-            step, f = sr / (1 << 16), 440 * 2 ** ((p - 69) / 12)
+            step, f = sr * slower / (1 << 16), 440 * 2 ** ((p - 69) / 12)
             at = lambda k: spectrum[int(k * f * 0.966 / step) : int(k * f * 1.035 / step) + 1].max()
             odd, even = [at(k) for k in (1.5, 2.5, 3.5)], [at(k) for k in (1, 2, 3, 4)]
             if sorted(odd)[1] > ODD * max(even):  # two of them: the first alone may be a fifth played together with the note
@@ -141,9 +191,9 @@ def lift_strays(notes, lowest=None):
 def main_clean(argv):
     """musiciann bass clean <work folder>: bass.pkl + p*.npz → notes.pkl, pitch.npz"""
     w = argv[0]
-    parts = sorted(glob.glob(f"{glob.escape(w)}/p[0-9]*.npz"), key=lambda p: int(re.findall(r"\d+", os.path.basename(p))[0]))
-    z = [np.load(p) for p in parts]
-    t, f = (np.concatenate([q[k] for q in z]) for k in "tf")
+    t, f = pieces(w)
+    slower = 2 ** (-cents(w) / 1200)  # pitches as if the recording were in tune
+    f = f * slower
     np.savez(f"{w}/pitch.npz", t=t, f=f)
     from ..theory import note_name
 
@@ -153,11 +203,11 @@ def main_clean(argv):
     song = f"{w}/song.json"
     lowest = min(json.load(open(song)).get("tuning_midi", [None])) if os.path.exists(song) else None
     y, sr = librosa.load(stem(f"{w}/D", "04 Bass"), sr=4410, mono=True)
-    before, out = out, off_the_third(y, sr, out, t, f)
+    before, out = out, off_the_third(y, sr, out, t, f, slower)
     print("moved off the third harmonic:", sum(a[2] != b[2] for a, b in zip(before, out)))
     before, out = out, octave_by_ear(out, t, f)
     print("put in the octave pyin hears:", sum(a[2] != b[2] for a, b in zip(before, out)))
-    before, out = out, lift_strays(octave_lower(y, sr, out), lowest)
+    before, out = out, lift_strays(octave_lower(y, sr, out, slower), lowest)
     print("an octave lower than heard:", sum(a[2] != b[2] for a, b in zip(before, out)))
     pickle.dump(out, open(f"{w}/notes.pkl", "wb"))
     ps = [o[2] for o in out]

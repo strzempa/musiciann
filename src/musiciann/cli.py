@@ -60,6 +60,7 @@ COMMANDS = {
 HIDDEN = {
     "bass onsets": ("notes", "bass.pitch:main_onsets", ""),
     "bass pitch": ("notes", "bass.pitch:main_pitch", ""),
+    "bass tuning": ("notes", "bass.pitch:main_tuning", ""),
     "bass clean": ("notes", "bass.pitch:main_clean", ""),
     "sheet levels": ("notes", "leadsheet.beats:main_levels", ""),
 }
