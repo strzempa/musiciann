@@ -1,0 +1,6 @@
+{"title":"Engine Test Waltz","composer":"Nobody\nin particular","style":"jazz waltz","time":"3/4","fifths":2,"page":7,"spacing":52,
+"systems":[
+{"bars":[{"n":"a4:q","beats":1},{"start":"|:","segno":true,"box":"A","ch":[["Dmaj7",0]],"n":"f#5:h. "},{"ch":[["G#-7b5",0],["C#7b9",2]],"n":"e5:q. d5:8 b4:q~"},{"ch":[["F#-7",0]],"n":"b4:h c#5:q"},{"ch":[["B7#5(#9)",0]],"n":"cn5:h.~"}]},
+{"bars":[{"ch":[["E-7",0],["E-7/D",2]],"n":"cn5:q b4:8 g4:8 e4:8 d4:8"},{"coda":true,"volta":"1.","ch":[["A7sus4",0]],"n":"[a4 d5 e5]:h."},{"end":":|","ch":[["A7",0]],"n":"g4:t a4:t b4:t c#5:q' a4:q"},{"end":"||","volta":"2.","ch":[["D6",0]],"n":"d4:h r:q","below":"D.S. AL ⊕"}]},
+{"short":160,"bars":[{"coda":true,"start":"||","ch":[["Bbmaj7#11",0]],"n":"[bb4 en5]:h."},{"end":"|||","ch":[["D°7",0],["Dmaj7",1]],"n":"g#5:8 f5:16 d5:16 c#6:h@"}]},
+{"clef":"f","prefix":true,"bars":[{"start":"|:","box":"SOLOS","ch":[["D-7",0]],"slashes":3},{"slashes":3},{"slashes":3,"ch":[["(A7)",0]]},{"end":":|","n":"d3:q a2:q f#2:q"}]}]}

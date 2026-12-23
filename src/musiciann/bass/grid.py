@@ -1,0 +1,165 @@
+"""Beat grid B.npy (B[0] = downbeat of bar 1).
+
+Without "anchors" in song.json: from the clicks and bars of the project. With "anchors" [[t0, t1, bars], …] (seconds of certain downbeats; bars = 0 →
+counted by following the tempo): beats are placed between the anchors; "grid_head"/"grid_tail" [t_from, t_to, count] add
+beats before and after. --write puts the grid into the stems (metronome, Bars, Sections from "parts"); the old files go to `.automatic grid/`.
+"""
+
+import argparse
+import json
+import os
+import pickle
+import shutil
+
+import numpy as np
+import soundfile as sf
+
+from ..clicks import click_starts, render, to_samples, write_flac16
+from ..labels import read_labels, write_labels, write_parts
+from ..layout import path, stem
+
+SR, HOP = 22050, 220
+FR = SR / HOP
+
+
+def envelope(w):
+    """Where something starts: attacks of the drums, keys and other, and the starts of bass notes."""
+    import librosa
+    from scipy.ndimage import gaussian_filter1d
+
+    env = 0
+    for name, weight in (("03 Drums", 1.0), ("06 Keys", 0.5), ("07 Other", 0.2)):
+        y, _ = librosa.load(stem(f"{w}/D", name), sr=SR)
+        e = librosa.onset.onset_strength(y=y, sr=SR, hop_length=HOP)
+        env = env + weight * np.minimum(e / (np.percentile(e, 99) + 1e-9), 1.2)
+    b = np.zeros(len(env))
+    for a, _, _, v, _ in pickle.load(open(f"{w}/notes.pkl", "rb")):
+        k = int(round(a * FR))
+        if k < len(b):
+            b[k] += 0.6 + v
+    return gaussian_filter1d(env + 1.2 * gaussian_filter1d(b, 1.5) * 3.0, 1.2)
+
+
+def solve(env, t0, t1, n, lam=60.0):
+    """Times of n+1 beats from t0 to t1 (ends included): the strongest attacks at a tempo as even as possible."""
+    per = (t1 - t0) / n
+    f0, f1 = int(round(t0 * FR)), int(round(t1 * FR))
+    size = f1 - f0 + 1
+    D = np.full((n + 1, size), -1e9)
+    back = np.zeros((n + 1, size), int)
+    D[0, 0] = 0
+    steps = np.arange(int(per * FR * 0.8), int(np.ceil(per * FR * 1.2)) + 1)
+    pen = -lam * np.log(steps / (per * FR)) ** 2
+    for k in range(1, n + 1):
+        c = np.full((len(steps), size), -1e9)
+        for i, d in enumerate(steps):
+            c[i, d:] = D[k - 1, : size - d] + pen[i]
+        best = c.argmax(0)
+        D[k] = c[best, np.arange(size)] + env[f0 : f1 + 1]
+        back[k] = steps[best]
+    x = size - 1
+    path = [x]
+    for k in range(n, 0, -1):
+        x -= back[k, x]
+        path.append(x)
+    return [float(f0 + q) / FR for q in path[::-1]]
+
+
+def track(env, t0, t1, lam=8.0, fastest=0.44, slowest=0.58):
+    """Like solve, but the number of beats is unknown: the tempo flows between fastest and slowest seconds per beat."""
+    f0, f1 = int(t0 * FR), int(t1 * FR)
+    size = f1 - f0 + 1
+    steps = np.arange(int(fastest * FR), int(slowest * FR) + 1)
+    e = env[f0 : f1 + 1]
+    tr = -lam * np.subtract.outer(steps, steps).astype(float) ** 2 / (FR * 0.02) ** 2 * 0.05
+    S = np.full((size, len(steps)), -1e9)
+    back = np.zeros((size, len(steps)), int)
+    S[0, :] = 0
+    for x in range(1, size):
+        for i, d in enumerate(steps):
+            if x >= d:
+                c = S[x - d] + tr[i]
+                k = c.argmax()
+                if c[k] > -1e8:
+                    S[x, i] = c[k] + e[x] - 0.62  # minus the average, so that more beats are not rewarded
+                    back[x, i] = k
+    x = size - 1
+    i = S[x].argmax()
+    path = [x]
+    while x > 0:
+        d = steps[i]
+        i = back[x, i]
+        x -= d
+        path.append(x)
+    return [float(f0 + q) / FR for q in path[::-1]]
+
+
+def from_anchors(env, song):
+    bpb = song.get("beats_per_bar", 4)
+    beats = [song["anchors"][0][0]]
+    for a, b, bars in song["anchors"]:
+        p = solve(env, a, b, bpb * bars, lam=120.0) if bars else track(env, a, b)
+        q = (len(p) - 1) / bpb
+        print(f"{a}–{b} s: {q:g} bars, {60 * (len(p) - 1) / (b - a):.1f} BPM")
+        if q != int(q):
+            raise SystemExit("!! not a whole number of bars: correct the anchors")
+        beats += p[1:]
+    return add_ends(beats, song.get("grid_head", []), song.get("grid_tail", []))
+
+
+def add_ends(beats, head=(), tail=()):
+    beats = list(beats)
+    for a, b, k in head:
+        beats = list(np.linspace(a, b, k + 1)[:-1]) + beats
+    for a, b, k in tail:
+        beats += list(np.linspace(a, b, k + 1)[1:])
+    return np.array(beats)
+
+
+def from_clicks(x, sr, labels):
+    """Metronome clicks from bar 1 on."""
+    times = click_starts(x, sr) / sr
+    one = next(s for s, _, t in labels if t.strip() == "1")
+    return times[times > one - 0.05]
+
+
+def write_back(w, beats, song, n, sr):
+    d = f"{w}/D"
+    bpb = song.get("beats_per_bar", 4)
+    bar = beats[bpb] - beats[0]
+    count_in = [beats[0] - bar + bar / bpb * i for i in range(bpb)]
+    if count_in[0] < 0:
+        raise SystemExit("!! no room for a count-in bar: add silence first (musiciann count-in)")
+    old = path(d, ".automatic grid")
+    os.makedirs(old, exist_ok=True)
+    for f in (stem(d, "08 Metronome"), *(path(d, x) for x in ("Bars.txt", "Sections.txt", "count-in.txt"))):
+        if os.path.exists(f) and not os.path.exists(os.path.join(old, os.path.basename(f))):
+            shutil.copy2(f, old)
+    write_flac16(stem(d, "08 Metronome"), render(to_samples([*count_in, *beats], sr), n, sr), sr)
+    bars = beats[: len(beats) - 1][::bpb][: (len(beats) - 1) // bpb]
+    write_labels(path(d, "Bars.txt"), [(count_in[0], count_in[0], "Count-in")] + [(t, t, k) for k, t in enumerate(bars, 1)])
+    parts = song["parts"]  # [bar, letter, description, Color0–3]
+    edges = [bars[p[0] - 1] for p in parts] + [beats[-1]]
+    write_parts(d, [(a, b, p[2], p[3], p[1]) for p, a, b in zip(parts, edges, edges[1:])])
+    with open(path(d, "count-in.txt"), "a", encoding="utf-8") as f:
+        f.write(
+            "\ngrid, bars and sections corrected by hand; do NOT use count-in --redo or sections (the old ones are in .automatic grid/)\n"
+        )
+    print("written: metronome, Bars and Sections")
+
+
+def main(argv):
+    ap = argparse.ArgumentParser(prog="musiciann bass grid", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("work")
+    ap.add_argument("--write", action="store_true")
+    a = ap.parse_args(argv)
+    song = json.load(open(f"{a.work}/song.json", encoding="utf-8"))
+    x, sr = sf.read(stem(f"{a.work}/D", "08 Metronome"))
+    if song.get("anchors"):
+        beats = from_anchors(envelope(a.work), song)
+    else:
+        beats = from_clicks(x, sr, read_labels(path(f"{a.work}/D", "Bars.txt")))
+    np.save(f"{a.work}/B.npy", beats)
+    print("beats", len(beats), "bars", (len(beats) - 1) / song.get("beats_per_bar", 4))
+    if a.write:
+        write_back(a.work, beats, song, len(x), sr)

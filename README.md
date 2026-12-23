@@ -1,0 +1,214 @@
+# musiciann
+
+**Turn any recording into something you can play along with.**
+
+Give it a song. You get every instrument on its own track, a click that follows the real drummer, a count-in, and the sections marked in color.
+Mute the bass and be the bass player. If you want something to read, it also writes a bass tab or a one-page lead sheet.
+
+![A lead sheet made by musiciann, from invented music](docs/images/lead-sheet.png)
+
+## Why
+
+Ready-made backing tracks often lack the song you want, the click, or the option to mute *your* part. Musiciann makes them from the recording you have:
+
+| You want to… | You get | Your part |
+|---|---|---|
+| practice or perform with a band behind you | separate tracks, metronome, count-in and an Audacity project | one command, then some waiting |
+| learn a bass line | PDF with notes, tablature and chords, plus MIDI | write down the chords and form |
+| have the tune on one page | lead sheet in a handwritten style (PDF, PNG, MIDI) | correct the automatic draft |
+
+It runs on your own computer: recordings are not uploaded anywhere. Only the programs and models are downloaded.
+
+## Install
+
+You need a **Mac with Apple Silicon** and [Homebrew](https://brew.sh). [Audacity](https://www.audacityteam.org) 3.7 is needed only for the ready-made project.
+
+```bash
+brew install ffmpeg uv
+git clone https://github.com/strzempa/musiciann.git ~/musiciann
+cd ~/musiciann
+bin/musiciann setup
+```
+
+`setup` downloads what the commands need into `~/.cache/stem-split`. The first split also downloads about 1.5 GB of models.
+`bin/musiciann doctor` shows whether anything is missing.
+
+To check that it works, make the page from the picture above. It takes a few seconds:
+
+```bash
+bin/musiciann sheet render examples/demo.json demo
+open demo.pdf
+```
+
+## Make a backing track
+
+**1. Split the song.** A 5-minute song takes about 20 minutes on an M4 Pro.
+
+```bash
+bin/musiciann stems "My Song.mp3"
+```
+
+To see first whether you like the result, try only the first 40 seconds (about 2 minutes):
+
+```bash
+CLIP=40 SHIFTS=0 bin/musiciann stems "My Song.mp3" "trial"
+```
+
+You get a folder of FLAC files that all start together, so they fit any audio program:
+
+```
+My Song - stems/
+  01 Lead vocals      05 Guitar        drums/        kick, snare, toms, hi-hat, ride, crash
+  02 Backing vocals   06 Keys          full/         all vocals, and everything except vocals
+  03 Drums            07 Other         Bars.txt      bar numbers (Audacity labels)
+  04 Bass             08 Metronome     Sections.txt  Intro, A, B, …
+```
+
+**2. Build the Audacity project** (optional). First, once: in Audacity's Preferences → Modules set `mod-script-pipe` to *Enabled* and restart Audacity.
+Then, with Audacity open and no project loaded:
+
+```bash
+bin/musiciann audacity build "My Song - stems" "My Song.aup3"
+```
+
+Vocals, drums and the metronome play; the other instruments are there but muted. Choose differently with `--unmute "04 Bass"` or `--mute "01 Lead vocals"`.
+
+**3. Name the sections on the clips** (optional). Close the project first:
+
+```bash
+bin/musiciann audacity names "My Song.aup3" "My Song - stems/Sections.txt"
+```
+
+**Then listen.** The program guesses where bar 1 is and where the sections change. It is usually right in rock and pop, less often in jazz and free tempo.
+
+<details>
+<summary>Settings and fixes</summary>
+
+Put settings before the command, e.g. `BEATS_PER_BAR=3 bin/musiciann stems waltz.mp3`:
+
+| setting | effect |
+|---|---|
+| `BEATS_PER_BAR=3` | meter other than 4/4 |
+| `COUNT_IN=0` or `COUNT_IN=2` | no count-in, or two bars of it |
+| `SKIP_KARAOKE=1` | keep lead and backing vocals together |
+| `DRUMSEP=0` | do not save the separate drums |
+| `SHIFTS=0` | faster, slightly less clean |
+| `KEEP_WAV=1` | large WAV files instead of FLAC |
+
+- **The sections are wrong:** edit `Sections.txt` (start, end, description, color, letter) and build the project again.
+- **The count-in is wrong:** `bin/musiciann count-in "My Song - stems" --redo`.
+- **"No Audacity pipe":** Audacity is not running, or `mod-script-pipe` is off.
+- **The build hangs:** Audacity has no window open. Choose File → New.
+
+</details>
+
+## Write a bass tab
+
+![A bass tab made by musiciann, from invented music](docs/images/bass-tab.png)
+
+Start from the stems made above. `work` is a new folder for the intermediate files.
+
+```bash
+bin/musiciann bass transcribe "My Song - stems" work   # hear the notes
+echo '{}' > work/song.json
+bin/musiciann bass grid work                           # find the beats
+bin/musiciann bass table work                          # show what sounds in every bar
+```
+
+Use the table to write the title, form and chords into `work/song.json`. A short song can look like this:
+
+```json
+{
+  "title": "My Song", "key": "bes \\major",
+  "sections": [[1, "A", "Verse"], [5, "B", "Chorus"]],
+  "patterns": {"loop": [[["Cm7", 4]], [["F7", 4]], [["Bbmaj7", 4]], [["G7", 4]]]},
+  "harmony": [[1, 8, "loop"]],
+  "chart": [["A", "Verse", 1, 4], ["B", "Chorus", 5, 8]]
+}
+```
+
+`harmony` must cover every bar of the song (`bass engrave` tells you which are missing). Then make the PDF and compare it with the recording:
+
+```bash
+bin/musiciann bass score work
+bin/musiciann bass engrave work     # work/bass.pdf and work/bass.mid
+bin/musiciann bass check work       # which bars to check by ear
+```
+
+All fields, and what to do when the beats are wrong: [docs/bass.md](docs/bass.md).
+
+## Write a lead sheet
+
+**You know the tune:** write it in a small text file and render it. This is a complete example:
+
+```json
+{
+  "title": "Two Bars", "composer": "Me", "time": "4/4", "fifths": -2,
+  "systems": [{"bars": [
+    {"ch": [["C-7", 0], ["F7", 2]], "n": "eb5:q. d5:8 c5:h"},
+    {"ch": [["Bbmaj7", 0]], "n": "d5:w", "end": "|||"}
+  ]}]
+}
+```
+
+```bash
+bin/musiciann sheet render song.json song     # song.pdf, song.png, song.mid
+```
+
+**You only have a recording:** the program can suggest the melody and chords. With a steady tempo, give the BPM and the second where bar 1 starts:
+
+```bash
+bin/musiciann sheet prepare recording.mp3 work 120 2.5
+bin/musiciann sheet draft work "07 Other" song.json --json draft.json
+bin/musiciann sheet render draft.json draft
+```
+
+Here `song.json` needs the key, the meter and `map`, which says where the tune is played. `07 Other` is the track with the melody (horns usually end up there).
+The format, live bands and advice on corrections: [docs/lead-sheet.md](docs/lead-sheet.md).
+
+## How accurate is it?
+
+The stems are good enough to play with. **Notes written from a recording are a draft to correct, not a finished transcription.**
+Lead sheet drafts, measured against printed music:
+
+| recording | right notes in order | exact rhythm | chords |
+|---|---|---|---|
+| backing track at an even tempo | 94–97% | 94–96% | 100% |
+| band playing the tune | 65–98% | 53–95% | 25–67% |
+| free singing | 77–81% | 32–37% | 49–56% |
+
+Most of these recordings were also used for tuning, so a new song may come out worse.
+The bass tab assumes 4/4 and has no triplets.
+
+## Use it through Claude Code
+
+[skills/](skills/) holds three [Claude Code](https://claude.com/claude-code) skills: `stem-split`, `bass-tab` and `real-book`. With them you can just ask for
+"a backing track of this mp3", and Claude runs the commands and checks the result. They expect the repo in `~/musiciann`:
+
+```bash
+mkdir -p ~/.claude/skills
+ln -s ~/musiciann/skills/{stem-split,bass-tab,real-book} ~/.claude/skills/
+```
+
+They were written for one musician who speaks Polish, so adjust them to your habits. Your own folders and preferences go in `skills/stem-split/local.md`, which git ignores.
+
+## Commands and development
+
+`bin/musiciann` lists all commands; `bin/musiciann <command> --help` explains one.
+
+```bash
+uv run pytest
+uv run ruff check --fix && uv run ruff format
+```
+
+The tests use synthetic sounds, so they need no models, Audacity or recordings. After changing the shell scripts, also run the 40-second trial from above.
+
+- `cli.py` picks the environment for every command: splitting and notes need different numpy versions.
+- `clicks.py`, `labels.py`, `layout.py`, `theory.py` and `audacity/pipe.py` are shared; the last one describes the pitfalls of Audacity.
+- `layout.py` also knows the Polish file names used by earlier versions, so old folders keep working.
+
+Splitting uses [audio-separator](https://github.com/nomadkaraoke/python-audio-separator) with RoFormer, Demucs and DrumSep models; notes come from
+[basic-pitch](https://github.com/spotify/basic-pitch) and [librosa](https://librosa.org); the tab is engraved by [LilyPond](https://lilypond.org).
+
+Recordings and transcriptions of real songs are under copyright: use music you are allowed to use, and keep it out of the repo.
+The folder `songs/` is a good place for your recordings and stems: git ignores it.

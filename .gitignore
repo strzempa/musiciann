@@ -1,0 +1,27 @@
+.venv/
+__pycache__/
+.pytest_cache/
+.ruff_cache/
+.DS_Store
+dist/
+# recordings, stems, projects and results stay out of the repo (size and copyright)
+*.mp3
+*.wav
+*.flac
+*.opus
+*.m4a
+*.aup3*
+*.pkl
+*.npy
+*.npz
+*.mid
+*.pdf
+*.png
+# the user's own recordings, stems and transcriptions; the only example in the repo is made up
+/songs/
+# examples used by the skills: transcriptions of real songs, kept only on this computer
+/skills/*/examples/
+# private notes of a skill: folders, gear, history
+/skills/*/local.md
+# pictures for the README, made from invented music
+!/docs/images/*.png
