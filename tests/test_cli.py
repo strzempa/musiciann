@@ -44,12 +44,12 @@ def test_missing_environment_is_explained(monkeypatch):
 
 def test_launcher_uses_only_the_standard_library():
     """bin/musiciann runs on the system Python, before the environments exist."""
-    for f in ("cli.py", "env.py", "__init__.py"):
+    for f in ("cli.py", "env.py", "wizard.py", "__init__.py"):
         for node in ast.walk(ast.parse((ROOT / "src/musiciann" / f).read_text(encoding="utf-8"))):
             names = (
                 [a.name for a in node.names] if isinstance(node, ast.Import) else [node.module] if isinstance(node, ast.ImportFrom) else []
             )
-            assert all(n is None or n.split(".")[0] in sys.stdlib_module_names or n == "env" for n in names), names
+            assert all(n is None or n.split(".")[0] in sys.stdlib_module_names or n in ("env", "wizard") for n in names), names
 
 
 def test_shell_scripts_call_real_commands():

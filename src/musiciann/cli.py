@@ -74,7 +74,7 @@ PYTHON = {"stem": STEM_PY, "notes": NOTES_PY}
 
 def usage():
     rows = "\n".join(f"  {name:20s} {text}" for name, (_, _, text) in COMMANDS.items())
-    return f"musiciann <command> [arguments]\n\n{rows}\n  {'doctor':20s} what is missing on this computer\n\nDetails: musiciann <command> --help"
+    return f"musiciann            asks what to do and shows the progress\nmusiciann <file>     the same, for this file\nmusiciann <command> [arguments]\n\n{rows}\n  {'doctor':20s} what is missing on this computer\n\nDetails: musiciann <command> --help"
 
 
 def find(argv):
@@ -133,6 +133,11 @@ def doctor():
 
 def main(argv=None):
     argv = sys.argv[1:] if argv is None else argv
+    talk = sys.stdin.isatty() and sys.stdout.isatty()
+    if talk and (not argv or (len(argv) == 1 and argv[0] not in COMMANDS and Path(argv[0]).expanduser().exists())):
+        from .wizard import main as wizard
+
+        return wizard(argv)
     if not argv or argv[0] in ("-h", "--help", "help"):
         print(usage())
         return 0

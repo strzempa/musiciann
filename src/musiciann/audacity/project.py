@@ -7,7 +7,7 @@ import os
 from ..labels import read_parts
 from ..layout import SECTION_TRACKS, path, stem
 from .clip_names import rename_project
-from .pipe import Audacity, AudacityError, project
+from .pipe import Audacity, AudacityError, own, project
 
 ORDER = ("01 *", "02 *", "03 *", "03? *", "04 *", "05 *", "06 *", "07 *", "08 *")  # "03? *" = separate drums, in their own folder
 KEEP = ("name", "mute", "solo", "volume", "pan")
@@ -83,6 +83,7 @@ def main_build(argv):
     ap.add_argument("--mute", action="append", default=[], metavar="TRACK")
     ap.add_argument("--unmute", action="append", default=[], metavar="TRACK")
     ap.add_argument("--height", type=int, default=60)
+    ap.add_argument("--own", action="store_true", help="start Audacity, quit it at the end and write the form letters on the clips")
     ap.add_argument("--dry-run", action="store_true", help="only print the plan")
     a = ap.parse_args(argv)
     files = [os.path.abspath(f) for f in stem_files(a.stems_dir)]
@@ -95,9 +96,19 @@ def main_build(argv):
             print(f"  {i:2d} {n}{'  MUTE' if n in mute else ''}")
         return
     out = os.path.abspath(a.out)
-    au = Audacity()
+    if not a.own:
+        return build(Audacity(), a.stems_dir, out, files, names, mute, a.height)
+    with own() as au:
+        build(au, a.stems_dir, out, files, names, mute, a.height, window=False)
+    if read_parts(a.stems_dir):
+        rename_project(out, path(a.stems_dir, "Sections.txt"))
+
+
+def build(au, d, out, files, names, mute, height, window=True):
+    """Imports the stems into a new window (or into the empty one, window=False), saves and adds bars and sections."""
     with au.import_16bit() as old:
-        au.cmd("New:")
+        if window:
+            au.cmd("New:")
         if au.info("Tracks"):
             raise AudacityError("!! the new window is not empty")
         for f in files:
@@ -107,16 +118,16 @@ def main_build(argv):
                 au.select(i)
                 au.cmd("SetTrack: Mute=1")
         au.select(0, len(names))
-        au.cmd(f"SetTrackVisuals: Height={a.height}")
+        au.cmd(f"SetTrackVisuals: Height={height}")
         au.cmd("SelectNone:")
         au.cmd(f'SaveProject2: Filename="{out}"')
     print(f"  {len(names)} tracks, muted: {sorted(mute)}; written {out} (format restored: {old})")
-    bars = path(a.stems_dir, "Bars.txt")
+    bars = path(d, "Bars.txt")
     if os.path.exists(bars):
         rows = [l.rstrip("\n").split("\t") for l in open(bars, encoding="utf-8") if l.strip()]
         au.add_labels([(s, s, t) for s, _, t in rows])
         au.rename(len(names), "Bars")
-    n = apply_sections(au, a.stems_dir, len(names))
+    n = apply_sections(au, d, len(names))
     if n:
         print(f'  sections: {n} (clip colors + "Sections" track); letters on the clips: musiciann audacity names, after closing')
     au.home()

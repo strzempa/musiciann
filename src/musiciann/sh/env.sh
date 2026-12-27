@@ -25,7 +25,9 @@ HEAD=0.25
 UNHEAD="$(echo "1/$HEAD" | bc -l)"
 
 # run <input> <model> <output folder> [more options]
-run() { "$SEP" "$1" -m "$2" --model_file_dir "$MODELS" --output_dir "$3" --output_format WAV \
+# With SHOW_LOGS=1 it says where the log is: `musiciann` without arguments reads the percentage of the current model from it.
+run() { if [[ -n "${SHOW_LOGS:-}" ]]; then echo "@log $3.log"; fi
+        "$SEP" "$1" -m "$2" --model_file_dir "$MODELS" --output_dir "$3" --output_format WAV \
           --normalization 1.0 --use_soundfile "${@:4}" > "$3.log" 2>&1 || { tail -20 "$3.log"; exit 1; }
         grep -q "Torch device to MPS" "$3.log" || echo "!! warning: not on MPS (see $3.log)"; }
 # Outputs are named <input>_(Stem)_<model>.wav, so inputs get short names without parentheses.

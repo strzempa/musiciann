@@ -42,6 +42,20 @@ bin/musiciann sheet render examples/demo.json demo
 open demo.pdf
 ```
 
+## The easy way
+
+```bash
+bin/musiciann
+```
+
+It asks for a file (drag it from Finder into the window), asks a few questions and shows the progress. Enter takes the suggested answer, Ctrl+C stops.
+
+- **A recording:** splits it into tracks, and makes an Audacity project, a bass tab and a drum part if you want. The result goes to `songs/`.
+- **A folder with stems:** makes the project, tab or drum part from them.
+- **An Audacity project:** adds count-ins where you come in after silence, in a new version of the project.
+
+The sections below show the same steps as separate commands, with all their settings.
+
 ## Make a backing track
 
 **1. Split the song.** A 5-minute song takes about 20 minutes on an M4 Pro.

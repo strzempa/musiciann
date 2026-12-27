@@ -157,22 +157,29 @@ def wait_for_window(tries=8):
 
 
 @contextmanager
-def fresh(path):
-    """Opens a project in an Audacity of its own and quits it afterwards. Several projects in one Audacity made it crash or lose its window.
+def own():
+    """An Audacity of our own with an empty window, quit afterwards. Several projects in one Audacity made it crash or lose its window.
     Save before leaving the block: after an error Audacity stays open and unsaved, because Exit: would open a dialog."""
     if running():
         raise AudacityError("!! Audacity is running – leaving it alone")
     subprocess.run(["open", "-n", "-a", "Audacity"], check=True)
     wait_for_window()
-    au = Audacity()
-    au.cmd(f'OpenProject2: Filename="{os.path.abspath(path)}" AddToHistory=0')
-    if open_projects() != 1:
-        raise AudacityError("!! another project is open in Audacity – stopping")
     mine = running()
+    au = Audacity()
     yield au
     au.to.write("Exit:\n")  # no reply comes back
     au.to.flush()
     quit_audacity(mine)
+
+
+@contextmanager
+def fresh(path):
+    """Opens a project in an Audacity of its own (see `own`)."""
+    with own() as au:
+        au.cmd(f'OpenProject2: Filename="{os.path.abspath(path)}" AddToHistory=0')
+        if open_projects() != 1:
+            raise AudacityError("!! another project is open in Audacity – stopping")
+        yield au
 
 
 def quit_audacity(mine, seconds=20):
