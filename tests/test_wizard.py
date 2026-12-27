@@ -196,3 +196,10 @@ def test_steps_are_real_commands(tmp_path):
 def test_only_a_terminal_starts_a_conversation(monkeypatch, capsys):
     monkeypatch.setattr(wizard, "main", lambda argv: pytest.fail("must not ask"))
     assert cli.main([]) == 0 and "asks what to do" in capsys.readouterr().out
+
+
+def test_a_score_goes_to_the_folder_with_the_notes(tmp_path):
+    folder = tmp_path / "Nobody - Demo - stems"
+    steps, results = wizard.extra_steps(folder, "Nobody - Demo", [4])
+    assert [s.command[-3:] for s in steps] == [["score", str(folder), str(tmp_path / "Nobody - Demo - stems - notes")]]
+    assert results[0][1].name == "Demo - score.gp5"

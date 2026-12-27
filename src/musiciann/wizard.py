@@ -379,14 +379,28 @@ def extra_steps(folder, name, wanted, seconds=300):
         steps.append(Step("Bass tab", m("bass", "engrave", work), "bass", 15))
         steps.append(Step("Guitar Pro file", m("guitar-pro", work), "guitar-pro", 5))
         results.append(("bass", work / "bass.pdf"))
+    if 4 in wanted:
+        steps.append(Step("Score with all instruments", m("score", folder, work), "score", 30 + 90 * k))
+        results.append(("score", work / f"{score_title(folder)} - score.gp5"))
     return steps, results
 
 
+def score_title(folder):
+    """The title in the names of the score files; `bass draft` makes it from the name of the stems folder in the same way."""
+    base = folder.name.removesuffix(" - stems")
+    return (base.partition(" - ")[2] or base).replace("/", "-")
+
+
 def ask_extras(beats=4):
-    options = ["Audacity project", "bass tab (PDF, MIDI, Guitar Pro) – a draft to correct", "drum part (PDF, MIDI) – a draft to correct"]
+    options = [
+        "Audacity project",
+        "bass tab (PDF, MIDI, Guitar Pro) – a draft to correct",
+        "drum part (PDF, MIDI) – a draft to correct",
+        "score with all instruments (Guitar Pro, MuseScore, a PDF for each) – a draft to correct",
+    ]
     has_audacity = Path("/Applications/Audacity.app").exists()
     wanted = choose_many("\nWhat else should I make?", options, 1 if has_audacity else 0)
-    if beats != 4 and set(wanted) & {2, 3}:
+    if beats != 4 and set(wanted) & {2, 3, 4}:
         print("  Written notes work only in 4/4, so I leave them out.")
         wanted = [w for w in wanted if w == 1]
     if 1 in wanted and not has_audacity:
