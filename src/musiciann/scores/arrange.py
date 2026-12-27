@@ -15,6 +15,8 @@ STRINGS = {
 RANGE = {"bass": (23, 67), "guitar": (38, 88), "keys": (28, 100), "other": (40, 96), "vocals": (40, 84)}
 TOGETHER = {"bass": 1, "vocals": 1, "other": 3, "keys": 5, "guitar": 6}  # notes at once
 CHORD = 0.4  # probability that adds one more note to a chord
+MORE = 1.1  # notes written for every note expected from the probabilities
+LEAST, SURE = 0.12, 0.36  # limits of the threshold for a note
 RINGS = 0.45  # probability of a sounding note that keeps it going
 
 
@@ -49,6 +51,13 @@ def share(x, group):
     return np.r_[1 / (1 + np.exp(-out)), x[n * STEPS :]]
 
 
+def threshold(struck):
+    """The probability from which a sixteenth gets a note, so that their number agrees with the sum of the probabilities.
+    The network is less sure in some recordings than in others; a fixed 50% left whole parts almost empty."""
+    n = int(round(MORE * struck.sum()))
+    return float(np.clip(np.sort(struck)[::-1][min(n, len(struck) - 1)], LEAST, SURE))
+
+
 def lengths(where, notes, sound, end):
     """How long every note is held, in sixteenths: up to the next one, unless it is clearly silent before."""
     out = []
@@ -79,13 +88,13 @@ def pitches(attack, where, part):
     return out
 
 
-def arrange(attack, sound, struck, part, habits, tuning=None, threshold=0.0, alike=SAME):
+def arrange(attack, sound, struck, part, habits, tuning=None, alike=SAME):
     """[{t, d, p: [midi], at: [[string, fret]] or None}], t and d in sixteenths, strings from the lowest."""
     group = groups(agreement(attack, struck), alike)
     attack, sound, struck = (share(x, group) for x in (attack, sound, struck))
     n = len(group) * STEPS
     low, high = RANGE[part]
-    on = rhythm(struck[:n], habits, part, threshold=threshold)
+    on = rhythm(struck[:n], habits, part, threshold=float(logit(threshold(struck[:n]))))
     where = np.where(on)[0]
     if not len(where):
         return []

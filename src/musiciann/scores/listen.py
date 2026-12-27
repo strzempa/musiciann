@@ -15,6 +15,7 @@ SR, HOP = 22050, 256
 SLOTS = 4  # per beat
 WINDOW, OVERLAP = 43844, 30 * HOP  # samples heard at once by Basic Pitch
 SILENCE = 1e-3
+LOUDEST = 3.0  # hits, compared with the strong ones of the recording
 _model = None
 
 
@@ -106,7 +107,9 @@ def slots(f, beats):
         ],
         2,
     )
-    hit = pool(t, f["hit"], at - near, at + near, np.max) / (np.percentile(f["hit"], 97, 0) + 1e-3)
+    strong = np.percentile(f["hit"], 97, 0)
+    strong = np.maximum(strong, 0.1 * strong.max() + 1e-3)  # a stem without high sounds has almost no hits there
+    hit = np.minimum(pool(t, f["hit"], at - near, at + near, np.max) / strong, LOUDEST)
     level = pool(t, f["level"][:, None], at, at + long, np.mean) / 40 + 1
     return notes.astype(np.float16), np.c_[hit, level, np.log(long / 0.12)].astype(np.float32)
 

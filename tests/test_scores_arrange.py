@@ -1,0 +1,70 @@
+import numpy as np
+
+from musiciann.scores import arrange as A
+from musiciann.scores.decode import Habits
+from musiciann.scores.listen import LOUDEST, slots
+
+HABITS = Habits()
+
+
+def probabilities(bars, sure=0.9):
+    """bars = [{sixteenth: [pitches]}] → what the network could say about them"""
+    n = 16 * len(bars)
+    attack, sound, struck = np.full((n, 88), 0.01), np.full((n, 88), 0.01), np.full(n, 0.02)
+    for b, bar in enumerate(bars):
+        for t, notes in bar.items():
+            struck[16 * b + t] = sure
+            for p in notes:
+                attack[16 * b + t, p - 21] = sure
+                sound[16 * b + t : 16 * b + t + 4, p - 21] = 0.9
+    return attack, sound, struck
+
+
+RIFF = {0: [28], 4: [28], 8: [31], 12: [33]}
+
+
+def test_a_clear_bass_line_comes_out_as_it_is():
+    notes = A.arrange(*probabilities([RIFF] * 4), "bass", HABITS)
+    assert [(n["t"], n["p"]) for n in notes] == [(16 * b + t, p) for b in range(4) for t, p in RIFF.items()]
+    assert all(A.STRINGS["bass"][s] + f == p for n in notes for (s, f), p in zip(n["at"], n["p"]))
+
+
+def test_an_unsure_network_still_gives_the_notes():
+    notes = A.arrange(*probabilities([RIFF] * 4, sure=0.4), "bass", HABITS)
+    assert [n["t"] % 16 for n in notes[:4]] == [0, 4, 8, 12]
+
+
+def test_a_note_missed_once_comes_back_from_the_equal_bars():
+    attack, sound, struck = probabilities([RIFF] * 6)
+    struck[2 * 16 + 4] = 0.3
+    attack[2 * 16 + 4, 28 - 21] = 0.3
+    notes = A.arrange(attack, sound, struck, "bass", HABITS)
+    assert [n["t"] % 16 for n in notes if n["t"] // 16 == 2] == [0, 4, 8, 12]
+
+
+def test_different_bars_stay_different():
+    other = {0: [33], 6: [35], 10: [36]}
+    attack, _, struck = probabilities([RIFF, other, RIFF, other])
+    assert list(A.groups(A.agreement(attack, struck))) == [0, 1, 0, 1]
+
+
+def test_a_chord_on_the_guitar_can_be_held():
+    notes = A.arrange(*probabilities([{0: [40, 47, 52, 56, 59, 64]}] * 2), "guitar", HABITS)
+    frets = [f for _, f in notes[0]["at"] if f]
+    assert notes[0]["p"] == [40, 47, 52, 56, 59, 64]
+    assert max(frets) - min(frets) <= 4
+
+
+def test_keys_have_no_frets():
+    notes = A.arrange(*probabilities([{0: [48, 60, 64, 67]}]), "keys", HABITS)
+    assert notes[0]["p"] == [48, 60, 64, 67] and notes[0]["at"] is None
+
+
+def test_hits_of_a_stem_without_high_sounds_stay_in_range():
+    n = 400
+    quiet = np.zeros((n, 3))
+    quiet[:, 0] = 1
+    quiet[10, 2] = 5  # one click in the high band and silence everywhere else
+    empty = np.zeros((n, 88))
+    f = dict(time=np.arange(n) * 256 / 22050, attack=empty, sound=empty, spectrum=empty, hit=quiet, level=np.zeros(n))
+    assert slots(f, np.arange(0, 4.1, 0.5))[1][:, :3].max() <= LOUDEST
