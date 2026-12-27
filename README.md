@@ -81,6 +81,16 @@ Vocals, drums and the metronome play; the other instruments are there but muted.
 bin/musiciann audacity names "My Song.aup3" "My Song - stems/Sections.txt"
 ```
 
+**4. Count into entries in the middle of the song** (optional). When the bass or guitar comes in after silence, give the seconds where you hear the first note.
+Quit Audacity first; the command starts it and quits it:
+
+```bash
+bin/musiciann audacity entries "My Song.aup3" 38.52 187.68
+```
+
+This makes `My Song v2.aup3` with two more tracks, a voice and percussion. Both count two bars, "one … two … | one, two, three, four", and you come in right after "four".
+Write `217.1:1` for one bar, and `7.77:2:0.5965` when the metronome does not fit the music there (0.5965 s is the length of a beat). `--dry-run` only prints the plan.
+
 **Then listen.** The program guesses where bar 1 is and where the sections change. It is usually right in rock and pop, less often in jazz and free tempo.
 
 <details>
@@ -227,7 +237,7 @@ uv run ruff check --fix && uv run ruff format
 The tests use synthetic sounds, so they need no models, Audacity or recordings. After changing the shell scripts, also run the 40-second trial from above.
 
 - `cli.py` picks the environment for every command: splitting and notes need different numpy versions.
-- `chords.py`, `clicks.py`, `labels.py`, `layout.py`, `theory.py` and `audacity/pipe.py` are shared; the last one describes the pitfalls of Audacity.
+- `chords.py`, `clicks.py`, `labels.py`, `layout.py`, `theory.py`, `audacity/pipe.py` and `audacity/read.py` are shared; `pipe.py` describes the pitfalls of Audacity.
 - `layout.py` also knows the Polish file names used by earlier versions, so old folders keep working.
 
 Splitting uses [audio-separator](https://github.com/nomadkaraoke/python-audio-separator) with RoFormer, Demucs and DrumSep models; notes come from

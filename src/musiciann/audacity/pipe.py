@@ -7,9 +7,12 @@
 
 import json
 import os
+import signal
 import subprocess
+import sys
 import time
 from contextlib import contextmanager
+from pathlib import Path
 
 FORMAT = '"/SamplingRate/DefaultProjectSampleFormatChoice"'
 
@@ -37,7 +40,12 @@ def read_reply(stream):
 def open_projects():
     """Number of .aup3 projects open in Audacity."""
     out = subprocess.run(["lsof", "-Fn", "-c", "Audacity"], capture_output=True, text=True).stdout
-    return sum(1 for l in out.splitlines() if l.startswith("n") and l.endswith(".aup3"))
+    return len({l for l in out.splitlines() if l.startswith("n") and l.endswith(".aup3")})  # one project can be open under several numbers
+
+
+def running():
+    """Process numbers of Audacity, by the exact name: searching whole command lines also finds scripts and the crash reporter."""
+    return [int(p) for p in subprocess.run(["pgrep", "-x", "Audacity"], capture_output=True, text=True).stdout.split()]
 
 
 def new_window():
@@ -129,6 +137,56 @@ def project(path):
         raise AudacityError("!! the active window is not empty – stopping")
     au.cmd(f'OpenProject2: Filename="{os.path.abspath(path)}" AddToHistory=0')
     yield au
+
+
+def wait_for_window(tries=8):
+    """Waits until a just started Audacity has an empty window. Without a window the pipe hangs, so a separate process asks."""
+    src = str(Path(__file__).resolve().parents[2])
+    ask = f"import sys; sys.path.insert(0, {src!r}); from musiciann.audacity.pipe import Audacity; print(len(Audacity().info('Tracks')))"
+    for _ in range(tries):
+        time.sleep(2)
+        try:
+            r = subprocess.run([sys.executable, "-I", "-c", ask], capture_output=True, text=True, timeout=6)
+        except subprocess.TimeoutExpired:
+            continue
+        if r.stdout.strip() == "0":
+            time.sleep(1.5)  # Audacity needs a moment to reopen the pipe: connecting at once hangs
+            return
+    raise AudacityError("!! Audacity started, but has no empty window or no pipe (is mod-script-pipe on?)")
+
+
+@contextmanager
+def fresh(path):
+    """Opens a project in an Audacity of its own and quits it afterwards. Several projects in one Audacity made it crash or lose its window.
+    Save before leaving the block: after an error Audacity stays open and unsaved, because Exit: would open a dialog."""
+    if running():
+        raise AudacityError("!! Audacity is running – leaving it alone")
+    subprocess.run(["open", "-n", "-a", "Audacity"], check=True)
+    wait_for_window()
+    au = Audacity()
+    au.cmd(f'OpenProject2: Filename="{os.path.abspath(path)}" AddToHistory=0')
+    if open_projects() != 1:
+        raise AudacityError("!! another project is open in Audacity – stopping")
+    mine = running()
+    yield au
+    au.to.write("Exit:\n")  # no reply comes back
+    au.to.flush()
+    quit_audacity(mine)
+
+
+def quit_audacity(mine, seconds=20):
+    """Waits for Exit:. Sometimes Audacity closes the project but stays without a window; then the process is ended, only the one started here."""
+    for _ in range(seconds * 2):
+        time.sleep(0.5)
+        if not running():
+            return
+        if not open_projects():
+            break
+    else:
+        raise AudacityError("!! the project is saved, but Audacity still has it open – quit it yourself")
+    time.sleep(3)
+    for pid in set(running()) & set(mine):
+        os.kill(pid, signal.SIGTERM)
 
 
 def main_send(argv):

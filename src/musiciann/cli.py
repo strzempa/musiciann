@@ -34,6 +34,11 @@ COMMANDS = {
         "audacity.project:main_metronome",
         "<project> <stems folder>  replace the metronome in an existing project",
     ),
+    "audacity entries": (
+        "stem",
+        "audacity.entries:main",
+        "<project> <seconds>[:bars[:beat]]…  count-ins before entries in the song, in a new version of the project",
+    ),
     "audacity names": ("stem", "audacity.clip_names:main", "<project> <Sections.txt>  form letters on the clips (project closed)"),
     "audacity send": ("stem", "audacity.pipe:main_send", "'<command>'…  raw commands to Audacity"),
     "bass transcribe": ("sh", "transcribe.sh", "<stems folder> <work folder>  pitches"),

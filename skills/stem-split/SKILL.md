@@ -108,6 +108,16 @@ The user approved this on Sunday ("add it everywhere", 2026-12-17). For a finish
 Quality: accurate on Sunday; on riff-based songs (RATM Wake Up: form Intro A B C D E C F, A = 49 bars) it can be rough. When the user corrects it ("chorus from bar X")
 → edit `Sections.txt` (columns: start, end, description, color, letter) and apply it to a freshly built project.
 
+### Count-ins before entries inside a song
+`$M audacity entries "<project>.aup3" 38.52 217.1:1 7.77:2:0.5965 [--dry-run]` → the next version of the project with `09 Spoken count-in` and `10 Percussion count-in`
+after the metronome; the original stays. For places where the bass or guitar comes in after silence or with almost no drums.
+- The voice counts in **English**, and the entry is right **after "four"**: two bars, "one … two … | one, two, three, four". Longer counts with bar numbers did not work in practice.
+  The other track is percussion; tones were rejected.
+- One bar (`:1`) when there is little room or the tempo is slow. An entry between beats gets the word "and".
+- Measure the entry in the recording (the first note in the bass or guitar stem), not from the bar line, and check doubtful ones with a tab.
+- The metronome can drift from the music in quiet parts and intros. Then give the beat (`:0.5965`) and tell the user to mute `08 Metronome` there.
+- Audacity must not be running. Every project gets an Audacity of its own (`fresh` in `pipe.py`): with several projects in one process it crashed or was left without a window.
+
 ### After changing the code
 `uv run pytest`, and after changes to the shell scripts also a trial run `CLIP=40 SHIFTS=0 $M stems <file> <tmp>` (about 2 min) and `DRUMSEP=0 SKIP_KARAOKE=1`.
 Environment and normalization workaround: `src/musiciann/sh/env.sh`. Audacity: `src/musiciann/audacity/pipe.py`.

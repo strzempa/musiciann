@@ -52,6 +52,34 @@ def test_preference_comes_back_even_after_an_error():
     assert au.log[-1].endswith('Value="Format32BitFloat"')
 
 
+def test_one_project_opened_twice_counts_once(monkeypatch):
+    out = "p1\nf20\nn/a/x.aup3\nf21\nn/a/x.aup3\nf22\nn/a/x.aup3-wal\n"
+    monkeypatch.setattr(pipe.subprocess, "run", lambda *a, **k: type("R", (), {"stdout": out}))
+    assert pipe.open_projects() == 1
+
+
+def quitting(monkeypatch, projects, pids):
+    ended = []
+    monkeypatch.setattr(pipe.time, "sleep", lambda s: None)
+    monkeypatch.setattr(pipe, "open_projects", lambda: projects)
+    monkeypatch.setattr(pipe, "running", lambda: pids)
+    monkeypatch.setattr(pipe.os, "kill", lambda pid, sig: ended.append(pid))
+    return ended
+
+
+def test_leftover_process_without_a_project_is_ended_only_if_started_here(monkeypatch):
+    ended = quitting(monkeypatch, projects=0, pids=[7, 8])
+    pipe.quit_audacity([7])
+    assert ended == [7]
+
+
+def test_audacity_with_an_open_project_is_never_ended(monkeypatch):
+    ended = quitting(monkeypatch, projects=1, pids=[7])
+    with pytest.raises(AudacityError, match="still has it open"):
+        pipe.quit_audacity([7])
+    assert not ended
+
+
 def test_open_project_is_never_touched(monkeypatch):
     monkeypatch.setattr(pipe, "open_projects", lambda: 1)
     monkeypatch.setattr(pipe, "new_window", lambda: pytest.fail("must not"))
