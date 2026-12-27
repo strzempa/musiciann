@@ -7,7 +7,7 @@ import re
 
 import pymupdf
 
-from ..theory import quarters
+from ..theory import FLAT, SHARP, form_words, pitch_class, quarters
 from .pen import M, Pen, spline
 
 Q = 480  # ticks per quarter note
@@ -90,6 +90,27 @@ def parse(txt, beats):
         t += e.dur
     assert abs(t - beats) < 1e-6 or not out, f"the bar has {t:g} quarter notes instead of {beats:g}: {txt}"
     return out
+
+
+def guess_key(J):
+    """The key in words when song.json has no "key": major or its relative minor, whichever tonic chord lasts longer (the last chord counts more)."""
+    major = 7 * J.get("fifths", 0) % 12
+    minor = (major + 9) % 12
+    score, last = {major: 0, minor: 0}, None
+    for b in (b for sy in J["systems"] for b in sy["bars"]):
+        for symbol, _ in b.get("ch", []):
+            m = re.match(r"([A-G][b#]?)(.*)", norm(symbol).strip("()"))
+            if m:
+                r, is_minor = pitch_class(m[1]), m[2].startswith("-") and "b5" not in m[2]
+                last = r if (r, is_minor) in ((major, False), (minor, True)) else None
+                if last is not None:
+                    score[r] += 1
+    if last is not None:
+        score[last] += 2
+    names = SHARP if J.get("fifths", 0) > 0 else FLAT
+    if J.get("fifths", 0) == -6:
+        names = [*FLAT[:11], "Cb"]
+    return names[minor] + " minor" if score[minor] > score[major] else names[major] + " major"
 
 
 class Sheet:
@@ -856,6 +877,7 @@ class Sheet:
             )
         if J.get("tempo") or J.get("swing"):
             s.tempo(X1 - 2, t0 + J.get("tempo_dy", 43))
+        s.key_and_form(t0 + J.get("tempo_dy", 43))
         y = J.get("first", t0 + 72)
         for i, sy in enumerate(J["systems"]):
             y = sy.get("y", y)
@@ -884,6 +906,15 @@ class Sheet:
             y += 9
         d.set_metadata({"title": J["title"], "author": J.get("composer", "").replace("\n", ", ")})
         return d, pg
+
+    def key_and_form(s, y):
+        """KEY: C MINOR   FORM: AABA under the title, on every page: in words, for people who do not read key signatures."""
+        parts = [b["box"] for sy in s.J["systems"] for b in sy["bars"] if b.get("box")]
+        form = s.J.get("form") or form_words(parts)
+        t = "KEY: " + (s.J.get("key") or guess_key(s.J)) + (f"   FORM: {form}" if form else "")
+        t = re.sub(r"\b([A-G])b\b", r"\1♭", t).upper()
+        h, room = 9.6, 290
+        s.p.text(t, W_ / 2 - 8, y, h * min(1, room / s.p.width(t, h)), w=1.45, anchor="c")
 
     def melody(s):
         """[(beat from the start of the score, length, midi, voice)] with ties joined."""

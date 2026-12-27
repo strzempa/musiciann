@@ -2,7 +2,8 @@
 
 Without "anchors" in song.json: from the clicks and bars of the project. With "anchors" [[t0, t1, bars], …] (seconds of certain downbeats; bars = 0 →
 counted by following the tempo): beats are placed between the anchors; "grid_head"/"grid_tail" [t_from, t_to, count] add
-beats before and after. --write puts the grid into the stems (metronome, Bars, Sections from "parts"); the old files go to `.automatic grid/`.
+beats before and after. With "bars" [[seconds, eighths], …, [end, 0]] (one row per bar, for a changing or odd metre): the clicks are quarters, spaced
+evenly inside the bar; the last click of an odd bar lasts three eighths. --write puts the grid into the stems (metronome, Bars, Sections from "parts"); the old files go to `.automatic grid/`.
 """
 
 import argparse
@@ -107,6 +108,17 @@ def from_anchors(env, song):
     return add_ends(beats, song.get("grid_head", []), song.get("grid_tail", []))
 
 
+def from_bars(rows):
+    """Clicks and bar starts from [[seconds, eighths], …, [end, 0]]; the end of the last bar closes the clicks."""
+    beats, bars = [], []
+    for (a, eighths), (b, _) in zip(rows, rows[1:]):
+        if eighths < 2 or b <= a:
+            raise SystemExit(f"!! bad bar at {a} s: at least two eighths and growing times are needed")
+        beats += [a + (b - a) * 2 * k / eighths for k in range(eighths // 2)]
+        bars.append(a)
+    return np.array([*beats, rows[-1][0]]), np.array(bars)
+
+
 def add_ends(beats, head=(), tail=()):
     beats = list(beats)
     for a, b, k in head:
@@ -139,7 +151,8 @@ def reach_the_bass(beats, starts, bpb=4, upbeat=4):
     return np.array(beats)
 
 
-def write_back(w, beats, song, n, sr):
+def write_back(w, beats, song, n, sr, bars=None):
+    """bars: starts of the bars when the metre changes; otherwise every `beats_per_bar` beats. The count-in is always `beats_per_bar` beats."""
     d = f"{w}/D"
     bpb = song.get("beats_per_bar", 4)
     bar = beats[bpb] - beats[0]
@@ -152,7 +165,8 @@ def write_back(w, beats, song, n, sr):
         if os.path.exists(f) and not os.path.exists(os.path.join(old, os.path.basename(f))):
             shutil.copy2(f, old)
     write_flac16(stem(d, "08 Metronome"), render(to_samples([*count_in, *beats], sr), n, sr), sr)
-    bars = beats[: len(beats) - 1][::bpb][: (len(beats) - 1) // bpb]
+    if bars is None:
+        bars = beats[: len(beats) - 1][::bpb][: (len(beats) - 1) // bpb]
     write_labels(path(d, "Bars.txt"), [(count_in[0], count_in[0], "Count-in")] + [(t, t, k) for k, t in enumerate(bars, 1)])
     parts = song["parts"]  # [bar, letter, description, Color0–3]
     edges = [bars[p[0] - 1] for p in parts] + [beats[-1]]
@@ -172,7 +186,10 @@ def main(argv):
     file = f"{a.work}/song.json"
     song = json.load(open(file, encoding="utf-8")) if os.path.exists(file) else {}
     x, sr = sf.read(stem(f"{a.work}/D", "08 Metronome"))
-    if song.get("anchors"):
+    bars = None
+    if song.get("bars"):
+        beats, bars = from_bars(song["bars"])
+    elif song.get("anchors"):
         beats = from_anchors(envelope(a.work), song)
     else:
         labels = sorted(read_labels(path(f"{a.work}/D", "Bars.txt")))
@@ -184,6 +201,6 @@ def main(argv):
         if len(beats) > clicks:
             print("beats added where the bass plays without the metronome:", len(beats) - clicks)
     np.save(f"{a.work}/B.npy", beats)
-    print("beats", len(beats), "bars", (len(beats) - 1) / song.get("beats_per_bar", 4))
+    print("beats", len(beats), "bars", (len(beats) - 1) / song.get("beats_per_bar", 4) if bars is None else len(bars))
     if a.write:
-        write_back(a.work, beats, song, len(x), sr)
+        write_back(a.work, beats, song, len(x), sr, bars)

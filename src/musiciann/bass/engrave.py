@@ -7,7 +7,7 @@ import subprocess
 import numpy as np
 
 from ..env import LILYPOND
-from ..theory import note_name
+from ..theory import form_words, key_words, note_name
 from .score import EADG
 
 SHARPS = ["c", "cis", "d", "dis", "e", "f", "fis", "g", "gis", "a", "ais", "b"]
@@ -179,9 +179,12 @@ def lilypond(notes, song, beats):
     marks = "\n".join(mark(m) + "s1" for m in span)
     chord_line = "\n".join(chords(m, 0.5, False) for m in span)
     charts = "\n".join(chart(box(l, t), range(a, b + 1)) for l, t, a, b in song.get("chart", []))
+    form = form_lines(song["sections"], n_bars) or [["Form:", form_words([s[1] for s in song["sections"]])]]
+    if song.get("form"):
+        form[0] = ["Form:", song["form"]]
     head = " \\vspace #0.3 ".join(
         "\\line { " + (f'\\bold "{h[0]}" ' if h[0] else "") + f'"{h[1]}" }}'
-        for h in [*form_lines(song["sections"], n_bars), *tuning_line(song), *song.get("header_lines", [])]
+        for h in [*form, *tuning_line(song), *song.get("header_lines", [])]
     )
     return f'''\\version "2.24.0"
 #(set-global-staff-size 17)
@@ -191,13 +194,13 @@ bassM = {{ \\key {key} \\time 4/4
 \\paper {{ #(set-paper-size "a4") left-margin = 13\\mm right-margin = 13\\mm top-margin = 11\\mm bottom-margin = 11\\mm ragged-last-bottom = ##t
  property-defaults.fonts.serif = "Helvetica Neue" property-defaults.fonts.sans = "Helvetica Neue"
  system-system-spacing = #'((basic-distance . 18) (minimum-distance . 14) (padding . 3)) last-bottom-spacing = #'((basic-distance . 6) (minimum-distance . 6) (padding . 4)) max-systems-per-page = 6 oddFooterMarkup = \\markup \\fill-line {{ \\fontsize #-3 "Automatic transcription of a recording, to be checked by ear" \\fontsize #-3 \\fromproperty #'page:page-number-string }} evenFooterMarkup = \\oddFooterMarkup print-page-number = ##f }}
-\\header {{ title = "{song["title"]}" subtitle = "chords, bass line and tablature" composer = "{song.get("composer", "")}" poet = "{song.get("performer", "")}" tagline = ##f }}
+\\header {{ title = "{song["title"]}" subtitle = "chords, bass line and tablature" subsubtitle = "key: {key_words(key)}" composer = "{song.get("composer", "")}" poet = "{song.get("performer", "")}" tagline = ##f }}
 \\bookpart {{ \\paper {{ system-system-spacing = #'((basic-distance . 9) (minimum-distance . 7) (padding . 1.5)) score-markup-spacing = #'((basic-distance . 7) (padding . 1)) markup-system-spacing = #'((basic-distance . 4) (padding . 0.5)) max-systems-per-page = 40 ragged-bottom = ##t page-breaking = #ly:minimal-breaking }}
 \\markup \\column {{ \\vspace #0.5
 {head} }}
 {charts}
 }}
-\\bookpart {{ \\header {{ title = ##f subtitle = ##f composer = ##f poet = ##f }}
+\\bookpart {{ \\header {{ title = ##f subtitle = ##f subsubtitle = ##f composer = ##f poet = ##f }}
 
 \\score {{ <<
  \\new Dynamics \\with {{ \\override VerticalAxisGroup.nonstaff-nonstaff-spacing = #'((basic-distance . 5) (minimum-distance . 4.5) (padding . 1.2)) }} {{ {marks} }}

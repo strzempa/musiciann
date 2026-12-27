@@ -94,7 +94,8 @@ class Audacity:
     @contextmanager
     def import_16bit(s):
         """Import 16-bit FLAC without converting to float (a project 2x smaller). The user's preference is always restored."""
-        old = s.cmd(f"GetPreference: Name={FORMAT}").splitlines()[0].strip()
+        out = s.raw(f"GetPreference: Name={FORMAT}")  # fails when the preference was never set: then Audacity uses 32-bit float
+        old = out.splitlines()[0].strip() if "finished: OK" in out else "Format32BitFloat"
         s.cmd(f'SetPreference: Name={FORMAT} Value="Format16Bit"')
         try:
             yield old

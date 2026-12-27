@@ -52,6 +52,27 @@ def test_extra_beats_before_and_after():
     np.testing.assert_allclose(grid.add_ends([2, 3], [[0, 2, 2]], [[3, 5, 2]]), [0, 1, 2, 3, 4, 5])
 
 
+def test_changing_metre_gives_clicks_and_bars():
+    beats, bars = grid.from_bars([[1.0, 5], [2.0, 4], [2.8, 0]])
+    np.testing.assert_allclose(beats, [1.0, 1.4, 2.0, 2.4, 2.8])  # the last click of an odd bar lasts three eighths
+    np.testing.assert_allclose(bars, [1.0, 2.0])
+    with pytest.raises(SystemExit):
+        grid.from_bars([[2.0, 4], [1.0, 0]])
+
+
+def test_changing_metre_is_written_to_the_stems(tmp_path):
+    from musiciann.labels import read_labels, read_parts
+
+    d = tmp_path / "D"
+    d.mkdir()
+    song = {"bars": [[3.0, 5], [4.0, 4], [4.8, 0]], "parts": [[1, "A", "A · Riff", "Color1"], [2, "B", "B · Verse", "Color2"]]}
+    beats, bars = grid.from_bars(song["bars"])
+    grid.write_back(tmp_path, beats, song, 48000, 8000, bars)
+    assert [t for _, _, t in read_labels(d / "Bars.txt")] == ["Count-in", "1", "2"]
+    assert [s for s, _, _ in read_labels(d / "Bars.txt")][1:] == [3.0, 4.0]
+    assert [r[:2] for r in read_parts(d)] == [["3.000000", "4.000000"], ["4.000000", "4.800000"]]
+
+
 def test_grid_from_clicks_starts_at_bar_one():
     x = render(to_samples([0.5, 1.0, 1.5, 2.0, 2.5, 3.0], 8000), 32000, 8000)
     b = grid.from_clicks(np.stack([x, x], 1), 8000, [(0.5, 0.5, "Count-in"), (2.5, 2.5, "1")])
@@ -157,6 +178,14 @@ def test_lilypond_document():
     assert ly.count("{") == ly.count("}")
     assert '"Theme B♭m  (0:00)"' in ly and '"Solo  (0:04)"' in ly
     assert "\\key c \\minor" in ly and "\\key g \\major" in engrave.lilypond(notes, SONG | {"key": "g \\major"}, np.arange(17) * 0.5)
+
+
+def test_key_and_form_are_under_the_title_once():
+    head = lambda **k: engrave.lilypond([], SONG | k, np.arange(17) * 0.5)
+    assert 'subsubtitle = "key: C minor"' in head() and head().count("Form:") == 1
+    ly = head(key="bes \\major", form="AABA")
+    assert 'subsubtitle = "key: B♭ major"' in ly and '"AABA"' in ly and ly.count("Form:") == 1
+    assert 'Form:" "A"' in head(sections=[[1, "A", ""]])
 
 
 def test_only_the_form_and_chords_are_required():

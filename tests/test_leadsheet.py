@@ -13,6 +13,30 @@ def test_theory():
     assert [theory.quarters(t) for t in ("4/4", "3/4", "6/8")] == [4, 3, 3]
 
 
+def test_key_and_form_in_words():
+    assert [theory.key_words(k) for k in ("c \\minor", "bes \\major", "es \\minor", "as \\major", "fis \\minor")] == [
+        "C minor", "B♭ major", "E♭ minor", "A♭ major", "F♯ minor"]  # fmt: skip
+    assert theory.form_words(["Intro", "A", "A", "B", "A", "Solos"]) == "Intro - AABA - Solos"
+    assert theory.form_words([]) == ""
+
+
+@pytest.mark.parametrize("fifths,symbols,want", [(-3, ["C-7", "Abmaj7", "C-7"], "C minor"), (-3, ["Ebmaj7", "C-7", "Ebmaj7"], "Eb major"),
+                                                 (2, ["B-7", "E-7", "Bm7"], "B minor"), (0, [], "C major"), (-6, ["Gbmaj7"], "Gb major")])  # fmt: skip
+def test_key_is_guessed_from_the_chords(fifths, symbols, want):
+    assert sheet.guess_key({"fifths": fifths, "systems": [{"bars": [{"ch": [[c, 0]]} for c in symbols]}]}) == want
+
+
+@pytest.mark.parametrize(
+    "fields,want", [({}, "KEY: C MINOR   FORM: AB"), ({"key": "Bb major", "form": "AABA"}, "KEY: B♭ MAJOR   FORM: AABA")]
+)
+def test_every_page_says_the_key_and_form(monkeypatch, fields, want):
+    seen, draw = [], sheet.Pen.text
+    monkeypatch.setattr(sheet.Pen, "text", lambda s, t, *a, **k: (seen.append(t), draw(s, t, *a, **k))[1])
+    bars = [{"n": "c4:w", "box": x, "ch": [["C-7", 0]]} for x in "AB"]
+    Sheet({"title": "x", "fifths": -3, "systems": [{"bars": bars}]} | fields).render()
+    assert want in seen
+
+
 @pytest.mark.parametrize("given,want", [("EbM7", "Ebmaj7"), ("Bbm7", "Bb-7"), ("Gm7(b5)", "G-7b5"), ("Gø7", "G-7b5"), ("Bdim7", "B°7"),
                                         ("C7sus", "C7sus4"), ("(Am7)", "(A-7)"), ("D-7/G", "D-7/G"), ("N.C.", "N.C.")])  # fmt: skip
 def test_chord_symbols_are_normalised(given, want):

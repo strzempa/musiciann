@@ -80,6 +80,14 @@ def test_audacity_with_an_open_project_is_never_ended(monkeypatch):
     assert not ended
 
 
+def test_preference_never_set_before_goes_back_to_the_default():
+    au = Fake(fail="GetPreference")
+    with au.import_16bit() as old:
+        pass
+    assert old == "Format32BitFloat"
+    assert au.log[-1].endswith('Value="Format32BitFloat"')
+
+
 def test_open_project_is_never_touched(monkeypatch):
     monkeypatch.setattr(pipe, "open_projects", lambda: 1)
     monkeypatch.setattr(pipe, "new_window", lambda: pytest.fail("must not"))

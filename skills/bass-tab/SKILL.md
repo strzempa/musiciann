@@ -52,7 +52,7 @@ tell which way, so all notes may be a semitone off. Ask which key the song is in
 - pyin crashes in the main stem-split venv (code 139): use `notes-venv` (the command does).
 - LilyPond has no arm64 wheel: x86_64 runs under Rosetta (installed by `bass transcribe`).
 - In `.ly` a `% no.` comment swallows the rest of the line: `}` must be on a new line.
-- No triplets: the engraving does not draw them, they come out as sixteenths. Key of the PDF: `key` in song.json (default C minor).
+- No triplets: the engraving does not draw them, they come out as sixteenths. Key of the PDF: `key` in song.json (default C minor). The key in plain words and the form are always printed under the title (the user's request, 2026-12-24); check both.
   The notation is quantized to eighths/sixteenths; laid-back, triplet playing looks stiffer than it sounds.
 - "notes off the neck": the bass is tuned lower; set `tuning_midi` (`bass draft` proposes strings down to A0, also five of them; check them against the real tuning).
 - The wrong harmonic: basic-pitch often writes the third harmonic (19 semitones too high) or an octave of a distorted or plucked bass.

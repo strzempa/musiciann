@@ -6,6 +6,9 @@ An example with every sign: [examples/demo.json](../examples/demo.json).
 `page`, `footer`, `systems`; `tempo: true` (♩ = bpm under the composer), `swing: true` (♫ = as triplets, the MIDI swings too), `decay: true`
 (melody on an instrument whose sound dies away: no rests after it has faded).
 
+**Key and form in words** are printed under the title of every page: `KEY: C MINOR   FORM: AABA`. `key` = e.g. `"C minor"`; without it the program guesses between
+the major key and its relative minor from the chords. `form` = e.g. `"AABA"`; without it, the boxed letters in order.
+
 **Places in the recording:** `map` = `[[bar on the page, bar in the recording, count], …]`, one entry per pass of the tune. Repeats are skipped,
 because bars on the page are counted. `chordmap` = the same for chords (by default all choruses between the first and last statement of the tune).
 

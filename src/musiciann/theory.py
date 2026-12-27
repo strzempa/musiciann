@@ -18,3 +18,24 @@ def quarters(time):
     """Bar length in quarter notes: 3/4 → 3.0, 6/8 → 3.0."""
     num, den = map(int, time.split("/"))
     return 4 * num / den
+
+
+LILY_ACCIDENTAL = {"": "", "s": "♭", "es": "♭", "is": "♯"}  # es, as; bes, des …; fis, cis …
+
+
+def key_words(key):
+    """bes \\major → B♭ major: the key for people who do not read key signatures."""
+    tonic, mode = key.split()
+    return tonic[0].upper() + LILY_ACCIDENTAL[tonic[1:]] + " " + mode.strip("\\")
+
+
+def form_words(parts):
+    """["Intro", "A", "A", "B", "A", "Solos"] → Intro - AABA - Solos"""
+    out, letter = [], False
+    for p in parts:
+        if letter and len(p) == 1:
+            out[-1] += p
+        else:
+            out.append(p)
+        letter = len(p) == 1
+    return " - ".join(out)

@@ -94,6 +94,8 @@ Columns: right notes in order / notes with the exact rhythm / extra notes / chor
 
 ## Style rules (from looking at the Real Book, 6th edition)
 - One page. Title with a thick pen on an empty staff, underlined; style in parentheses on the left; "–COMPOSER" on the right.
+- **Always the key in plain words and the form under the title** (asked for by the user, 2026-12-24): `KEY: C MINOR   FORM: AABA`.
+  Fill in `"key"` and `"form"` in song.json; the guess made without them has to be checked.
 - Clef, key signature and meter only in the 1st system. No bar numbers. Thick barlines, thin staff lines.
 - Usually 4 bars per system; phrases should start at the beginning of a line (10 bars = 4 + 6).
 - Symbols: `C-7`, `D-7b5`, `Bbmaj7`, `G7sus4(b9)`, `D°7`, `E-7/D`; an uncertain or optional chord in parentheses.

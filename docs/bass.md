@@ -11,11 +11,13 @@ too many or too few, and the chords of a song with a pedal bass.
 | field | meaning |
 |---|---|
 | `title`, `composer`, `performer` | heading |
-| `key` | key in LilyPond notation, e.g. `"g \\major"` (default `"c \\minor"`) |
+| `key` | key in LilyPond notation, e.g. `"g \\major"` (default `"c \\minor"`); printed in words under the title |
+| `form` | form under the title, e.g. `"AABA"`; without it, made from `sections` |
 | `beats_per_bar` | beats per bar when working out the grid; the PDF assumes 4/4 |
 | `tuning_midi` | strings from the lowest, EADG = `[28, 33, 38, 43]`; five strings work too |
 | `bass_enters_beat` | first beat of the bass; earlier notes are leaks |
 | `anchors` | `[[from_s, to_s, bars], …]`: seconds of certain downbeats; `bars` = 0 when the number is unknown |
+| `bars` | `[[seconds, eighths], …, [end, 0]]`: one row per bar, for a changing or odd metre (e.g. 17/8 + 16/8); only for the metronome and Audacity, not for the PDF |
 | `grid_head`, `grid_tail` | `[[from_s, to_s, count], …]`: extra beats before and after |
 | `parts` | `[[bar, letter, description, "Color0"], …]`: sections for Audacity (`bass grid --write`) |
 | `sections` | `[[bar, letter, description], …]`: marks in the PDF, and the form below the title (`Form: Intro – A A B A – Outro`) |
