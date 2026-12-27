@@ -88,11 +88,14 @@ def pitches(attack, where, part):
     return out
 
 
-def arrange(attack, sound, struck, part, habits, tuning=None, alike=SAME):
-    """[{t, d, p: [midi], at: [[string, fret]] or None}], t and d in sixteenths, strings from the lowest."""
+def arrange(attack, sound, struck, part, habits, tuning=None, alike=SAME, plays=None):
+    """[{t, d, p: [midi], at: [[string, fret]] or None}], t and d in sixteenths, strings from the lowest. plays = [bars], see `listen.playing`"""
     group = groups(agreement(attack, struck), alike)
     attack, sound, struck = (share(x, group) for x in (attack, sound, struck))
     n = len(group) * STEPS
+    if plays is not None:
+        struck = struck.copy()
+        struck[:n] *= np.repeat(plays[: len(group)], STEPS)
     low, high = RANGE[part]
     on = rhythm(struck[:n], habits, part, threshold=float(logit(threshold(struck[:n]))))
     where = np.where(on)[0]
@@ -102,7 +105,7 @@ def arrange(attack, sound, struck, part, habits, tuning=None, alike=SAME):
         tuning = tuning or STRINGS[part]
         inside = attack.copy()
         inside[:, : max(0, min(low, tuning[0]) - FIRST)] = inside[:, high - FIRST + 1 :] = 0
-        path = neck(inside, where, habits, part, tuning)
+        path = neck(inside, where, habits, part, tuning, TOGETHER[part])
         at = [[list(x) for x in shape] for _, shape in path]
         notes = [[tuning[s] + f for s, f in shape] for shape in at]
     else:

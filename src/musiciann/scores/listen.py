@@ -114,26 +114,42 @@ def slots(f, beats):
     return notes.astype(np.float16), np.c_[hit, level, np.log(long / 0.12)].astype(np.float32)
 
 
+def bar_power(y, sr, beats):
+    """Mean power of every bar (4 beats) of a recording [samples, channels]."""
+    total = np.r_[0, np.cumsum(np.square(y, dtype=float).mean(1))]
+    edge = np.clip((np.asarray(beats[::4]) * sr).astype(int), 0, len(y))
+    return np.diff(total[edge]) / np.maximum(1, np.diff(edge))
+
+
 def hear(job):
-    """One file → slots, or None when it is silent. cents = tuning of the recording above A = 440 Hz."""
+    """One file → (slots, power of every bar); None instead of the slots of a silent file. cents = tuning of the recording above A = 440 Hz."""
     file, beats, cents = job
     import librosa
     import soundfile as sf
 
     y, sr = sf.read(file, dtype="float32", always_2d=True)
+    power = bar_power(y, sr, beats)
     rate = round(sr * 2 ** (-cents / 1200))
     y = librosa.resample(y.mean(1), orig_sr=rate, target_sr=SR)
     if np.abs(y).max() < SILENCE:
-        return None
+        return None, power
     f = frames(y)
     f["time"] = f["time"] * rate / sr
-    return slots(f, beats)
+    return slots(f, beats), power
 
 
 def listen(folder, beats, cents=0.0, extra=None, processes=3):
-    """{part: slots} for the stems of a folder and for `extra` = {name: file}."""
+    """({part: slots}, {part: power of every bar}) for the stems of a folder and for `extra` = {name: file}."""
     files = {k: stem(folder, name) for k, name in STEMS.items()} | (extra or {})
     files = {k: f for k, f in files.items() if os.path.exists(f)}
     with ProcessPoolExecutor(processes) as pool_:
-        heard = pool_.map(hear, [(f, beats, cents) for f in files.values()])
-        return {k: x for k, x in zip(files, heard) if x is not None}
+        heard = dict(zip(files, pool_.map(hear, [(f, beats, cents) for f in files.values()])))
+    return {k: x for k, (x, _) in heard.items() if x is not None}, {k: p for k, (_, p) in heard.items()}
+
+
+def playing(power, everything):
+    """[bars] of True/False: does the instrument really play there? A bar much quieter than the loud bars of the same track and than
+    the whole band is only what leaked from the other instruments. everything = power of the band."""
+    db = lambda x: 10 * np.log10(np.maximum(x, 1e-10))
+    own, band = db(power) - np.percentile(db(power), 90), db(power) - db(everything)
+    return ~((own < -18) & (band < -15)) & (band > -40)

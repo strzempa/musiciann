@@ -2,7 +2,7 @@ import numpy as np
 
 from musiciann.scores import arrange as A
 from musiciann.scores.decode import Habits
-from musiciann.scores.listen import LOUDEST, slots
+from musiciann.scores.listen import LOUDEST, playing, slots
 
 HABITS = Habits()
 
@@ -68,3 +68,21 @@ def test_hits_of_a_stem_without_high_sounds_stay_in_range():
     empty = np.zeros((n, 88))
     f = dict(time=np.arange(n) * 256 / 22050, attack=empty, sound=empty, spectrum=empty, hit=quiet, level=np.zeros(n))
     assert slots(f, np.arange(0, 4.1, 0.5))[1][:, :3].max() <= LOUDEST
+
+
+def test_leaks_from_other_instruments_are_not_playing():
+    band = np.full(8, 1.0)
+    guitar = np.array([1e-4, 1e-4, 0.3, 0.3, 0.2, 0.3, 1e-4, 0.3])
+    assert list(playing(guitar, band)) == [False, False, True, True, True, True, False, True]
+    assert not playing(np.full(8, 1e-6), band).any()  # the whole track is only leaks
+
+
+def test_nothing_is_written_where_the_instrument_does_not_play():
+    plays = np.array([False, True, True, False])
+    notes = A.arrange(*probabilities([RIFF] * 4), "bass", HABITS, plays=plays)
+    assert {n["t"] // 16 for n in notes} == {1, 2}
+
+
+def test_bass_plays_one_note_at_a_time():
+    notes = A.arrange(*probabilities([{0: [33, 45], 8: [28, 40]}] * 2), "bass", HABITS)
+    assert all(len(n["p"]) == 1 for n in notes)

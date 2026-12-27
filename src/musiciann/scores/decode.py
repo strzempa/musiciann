@@ -83,9 +83,12 @@ def rhythm(any_onset, habits, part, weight=0.2, repeat=0.6, threshold=0.0):
     return np.r_[out.reshape(-1), tail]
 
 
-def neck(pitch, where, habits, part, tuning, prior=0.1, move=0.1, need=-0.4):
-    """The best path of the hand: [(sixteenth, ((string, fret), …))]. pitch = probability of every pitch [sixteenths, 88]; where = sixteenths with a note."""
+def neck(pitch, where, habits, part, tuning, most=6, prior=0.1, move=0.1, need=-0.4):
+    """The best path of the hand: [(sixteenth, ((string, fret), …))]. pitch = probability of every pitch [sixteenths, 88]; where = sixteenths with a note,
+    most = notes at once."""
     table, notes, position, prob = habits.shapes(part, tuning)
+    few = [i for i, shape in enumerate(notes) if len(shape) <= most]
+    table, notes, position, prob = table[few], [notes[i] for i in few], position[few], prob[few]
     score = (logit(pitch[where]) - need) @ table.T + prior * prob
     moves = habits.moves(part)
     best = np.argsort(-score, 1)[:, :KEEP]
