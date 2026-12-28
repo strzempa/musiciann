@@ -20,7 +20,7 @@ and run `bin/musiciann score` again. What you wrote there stays. More fields tha
 | field | meaning |
 |---|---|
 | `"feel": "triplets"` or `"even"` | is a beat divided in three or in four? Otherwise the drums decide, for the whole song |
-| `"guitar_tuning_midi": [38, 45, 50, 55, 59, 64]` | strings of the guitar from the lowest. Otherwise the lowest notes decide; a tuning lower than E flat is taken for a drop tuning, which is right about twice in three times |
+| `"guitar_tuning_midi": [38, 45, 50, 55, 59, 64]` | strings of the guitar from the lowest. Otherwise the lowest notes decide; a tuning lower than E flat is taken for a drop tuning, the more common one in tabs, but on seven such songs that was right only three times: check it |
 | `"swing": true` or `false` | prints "swung sixteenths" under the title; the notes are written even |
 
 ## How it works
