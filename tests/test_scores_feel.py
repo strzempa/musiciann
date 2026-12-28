@@ -70,7 +70,7 @@ def test_every_bar_is_full_and_can_be_written(how):
         notes = [note(a, int(rng.integers(1, b - a + 1))) for a, b in zip(on, [*on[1:], 64])]
         bars = line(notes, 4, how=how)
         assert all(sum(d for _, d, *_ in bar) == 48 for bar in bars)
-        assert all(bar_text(bar, False) for bar in bars)
+        assert all(bar_text(bar, set()) for bar in bars)
         song = dict(title="Demo", key="c \\minor", feel=how)
         got = sounds(build([dict(part="bass", name="Bass", notes=notes)], song, np.arange(17) * 0.5))["Bass"]
         assert [(m * 48 + at) for m, at, _ in got] == [ticks(t, how) for t in on]
@@ -78,7 +78,7 @@ def test_every_bar_is_full_and_can_be_written(how):
 
 def test_a_triplet_in_the_notes():
     bar = line([note(0, 2), note(2, 2), note(4, 12)], 1, how=TRIPLETS)[0]
-    assert bar_text(bar, False).startswith("\\tuplet 3/2 { e,4 e,8 } e,")
+    assert bar_text(bar, set()).startswith("\\tuplet 3/2 { e,4 e,8 } e,")
 
 
 def test_a_triplet_for_musescore_starts_with_equal_notes():

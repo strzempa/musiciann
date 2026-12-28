@@ -2,7 +2,7 @@ import numpy as np
 import pytest
 
 from musiciann.env import LILYPOND
-from musiciann.scores.engrave import above, bar_text, engrave, lilypond, music, rests
+from musiciann.scores.engrave import above, bar_text, engrave, hands, lilypond, music, rests, sharps, tie_on
 from musiciann.scores.write import line
 
 BEATS = np.arange(0, 32.01, 0.5)  # 16 bars
@@ -15,13 +15,13 @@ def riff(bars, p=33):
 
 def test_a_chord_and_a_rest():
     bar = line([dict(t=0, d=8, p=[40, 47], at=[[0, 0], [1, 2]])], 1)[0]
-    assert bar_text(bar, True, 6) == "<e,\\6 b,\\5>2 r2"
-    assert bar_text(bar, True, keep=lambda p: p > 60) == "R1"
+    assert bar_text(bar, set(range(12)), 6) == "<e,\\6 b,\\5>2 r2"
+    assert bar_text(bar, set(range(12)), keep=lambda p, n: p > 60) == "R1"
 
 
 def test_equal_bars_become_a_repeat_and_stop_at_a_section():
     bars = line(riff(range(8)), 8)
-    texts = [bar_text(b, True) for b in bars]
+    texts = [bar_text(b, set(range(12))) for b in bars]
     out = music(bars, texts, [1, 7], {5, 7})
     assert [x.split(" {")[0] for x in out.split("\n")] == ["\\repeat percent 4", "\\repeat percent 2", "\\repeat percent 2"]
 
@@ -29,7 +29,7 @@ def test_equal_bars_become_a_repeat_and_stop_at_a_section():
 def test_a_note_held_over_the_bar_line_is_not_lost_in_a_repeat():
     notes = [dict(t=16 * b, d=20 if b == 0 else 16, p=[33], at=None) for b in range(1)] + [dict(t=20, d=12, p=[35], at=None)]
     bars = line(notes, 2)
-    assert "~" in music(bars, [bar_text(b, True) for b in bars], [1], set())
+    assert "~" in music(bars, [bar_text(b, set(range(12))) for b in bars], [1], set())
 
 
 def test_rests_are_joined_but_not_over_a_section():
@@ -49,3 +49,29 @@ def test_every_kind_of_part_can_be_drawn(kind, tmp_path):
     assert "\\repeat percent 3" in lilypond(part, SONG, BEATS)
     file, bad = engrave(part, SONG, BEATS, str(tmp_path))
     assert file and bad == []
+
+
+def test_a_low_chord_is_shared_between_the_hands():
+    split = hands([dict(p=[43, 50, 55, 59]), dict(p=[43, 50, 55, 59]), dict(p=[41, 72])])
+    assert all(43 < s <= 59 for s in split[:2]) and 41 < split[2] <= 72
+    assert hands([]) == []
+
+
+def test_a_hand_that_rests_has_no_tie_into_the_next_bar():
+    long = [dict(t=12, d=8, p=[40], at=None), dict(t=20, d=4, p=[76], at=None)]
+    text = lilypond(dict(part="keys", name="Piano", notes=long), dict(key="c \\major"), np.arange(9) * 0.5)
+    right, left = text.split("right = ")[1].split("left = ")
+    assert "~" not in right and "~" in left.split("\\score")[0]
+
+
+def test_ties_into_the_next_bar():
+    assert tie_on("c4 d2.") == "c4 d2.~"
+    assert tie_on("c2. \\tuplet 3/2 { c4 d8 }") == "c2. \\tuplet 3/2 { c4 d8~ }"
+    assert tie_on("c2. r4") == "c2. r4" and tie_on("R1") == "R1"
+
+
+def test_spelling_follows_the_key():
+    bar = [(0, 48, dict(p=[42, 46], at=None), False)]  # F sharp / G flat and B flat
+    assert bar_text(bar, sharps("g \\minor")) == "<fis, bes,>1"
+    assert bar_text(bar, sharps("des \\major")) == "<ges, bes,>1"
+    assert bar_text(bar, sharps("e \\minor")) == "<fis, ais,>1"

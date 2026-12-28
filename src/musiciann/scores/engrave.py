@@ -6,29 +6,59 @@ import re
 import subprocess
 from itertools import groupby
 
+from ..bass.draft import read_key
 from ..bass.engrave import DURATION, chord_markup, expand_harmony, has_sharps, line_breaks, pitch, tuning_line
 from ..env import LILYPOND
 from ..theory import key_words
 from .feel import EVEN
 from .write import TRACKS, line
 
-MIDDLE = 60  # keys: from here up the right hand
+MIDDLE = 60  # keys: the right hand plays about from here up
+HAND = 12  # semitones that one hand reaches comfortably
+SPLITS = range(50, 70)
 CLEF = {"bass": "bass_8", "guitar": "treble_8", "other": "treble", "vocals": "treble"}
 LOW_CLEF = 55  # an "other" part whose middle note is lower gets the bass clef
 LENGTH = DURATION | {4: "8", 8: "4"}  # thirds of a beat are written inside a triplet
 CHORD_LENGTH = {1: "4", 2: "2", 3: "2.", 4: "1"}
 
 
+def hands(notes):
+    """For every note of a keyboard part: from which pitch up the right hand plays. Both hands get something they can reach, a chord is shared
+    between them, and the border does not jump around."""
+
+    def cost(pitches, split):
+        left, right = [p for p in pitches if p < split], [p for p in pitches if p >= split]
+        reach = sum(max(0, max(h) - min(h) - HAND) + 2 * max(0, len(h) - 4) for h in (left, right) if h)
+        return reach + 0.15 * abs(split - MIDDLE) + (1.5 if len(pitches) > 2 and not (left and right) else 0)
+
+    total, back = [0.0] * len(SPLITS), []
+    for n in notes:
+        best = [min(range(len(SPLITS)), key=lambda j: total[j] + 0.1 * abs(i - j)) for i in range(len(SPLITS))]
+        back.append(best)
+        total = [total[j] + 0.1 * abs(i - j) + cost(n["p"], SPLITS[i]) for i, j in enumerate(best)]
+    out, i = [], min(range(len(SPLITS)), key=lambda i: total[i])
+    for best in reversed(back):
+        out.append(SPLITS[i])
+        i = best[i]
+    return out[::-1]
+
+
 def quoted(text):
     return '"' + str(text).replace("\\", "").replace('"', "'") + '"'
 
 
-def bar_text(bar, sharp, strings=None, keep=lambda p: True):
-    """One bar in LilyPond. strings = number of strings when the string of every note should be given."""
+def sharps(key):
+    """The pitch classes to write with a sharp: all in a key with sharps, else only the leading tone of a minor key (F♯ in G minor)."""
+    tonic, minor = read_key(key)
+    return set(range(12)) if has_sharps(key) else {(tonic - 1) % 12} if minor else set()
+
+
+def bar_text(bar, sharp, strings=None, keep=lambda p, n: True):
+    """One bar in LilyPond. sharp = `sharps` of the key; strings = number of strings when the string of every note should be given."""
     words, thirds = [], []  # thirds = beat of a word that belongs to a triplet
     for i, (at, d, n, _) in enumerate(bar):
         thirds.append(at // 12 if d in (4, 8) else None)
-        notes = [(p, s) for p, s in zip(n["p"], n["at"] or [None] * len(n["p"])) if keep(p)] if n else []
+        notes = [(p, s) for p, s in zip(n["p"], n["at"] or [None] * len(n["p"])) if keep(p, n)] if n else []
         if not notes:
             words.append("r" + LENGTH[d])
             continue
@@ -36,9 +66,9 @@ def bar_text(bar, sharp, strings=None, keep=lambda p: True):
         string = lambda s: f"\\{strings - s[0]}" if strings and s else ""
         if len(notes) == 1:
             p, s = notes[0]
-            words.append(f"{pitch(p, sharp)}{LENGTH[d]}{string(s)}{tie}")
+            words.append(f"{pitch(p, p % 12 in sharp)}{LENGTH[d]}{string(s)}{tie}")
         else:
-            words.append(f"<{' '.join(pitch(p, sharp) + string(s) for p, s in notes)}>{LENGTH[d]}{tie}")
+            words.append(f"<{' '.join(pitch(p, p % 12 in sharp) + string(s) for p, s in notes)}>{LENGTH[d]}{tie}")
     if all(w[0] == "r" for w in words):
         return "R1"
     text = []
@@ -51,6 +81,12 @@ def bar_text(bar, sharp, strings=None, keep=lambda p: True):
 def ties_over(bars):
     """[does the last note of bar k go on in bar k + 1]"""
     return [bool(a and b and a[-1][2] is not None and a[-1][2] is b[0][2]) for a, b in zip(bars, bars[1:])] + [False]
+
+
+def tie_on(text):
+    """The bar with a tie on its last note; the tie goes inside a triplet, and a rest (of the other hand) gets none."""
+    body, end = (text[:-2], " }") if text.endswith(" }") else (text, "")
+    return text if body.split()[-1][0] in "rR" else f"{body}~{end}"
 
 
 def music(bars, texts, starts, breaks):
@@ -68,7 +104,7 @@ def music(bars, texts, starts, breaks):
             tied = over[m] or (m > 0 and over[m - 1])
             while k < n and texts[k] == texts[m] and k not in lines and not tied and not over[k]:
                 k += 1
-            body = texts[m] + ("~" if over[m] else "")
+            body = tie_on(texts[m]) if over[m] else texts[m]
             out.append(f"{body} | % {m + 1}" if k == m + 1 else f"\\repeat percent {k - m} {{ {body} }} | % {m + 1}")
         m = k
     return "\n".join(out)
@@ -126,8 +162,9 @@ def staves_of(part, song, bars, whole, starts, breaks, sharp):
             f" \\new TabStaff \\with {{ stringTunings = \\stringTuning <{tuned}> }} {{ \\hideSplitTiedTabNotes \\notes }} >>"
         )
     if kind == "keys":
-        right = [bar_text(b, sharp, keep=lambda p: p >= MIDDLE) for b in bars]
-        left = [bar_text(b, sharp, keep=lambda p: p < MIDDLE) for b in bars]
+        split = {id(n): s for n, s in zip(part["notes"], hands(part["notes"]))}
+        right = [bar_text(b, sharp, keep=lambda p, n: p >= split[id(n)]) for b in bars]
+        left = [bar_text(b, sharp, keep=lambda p, n: p < split[id(n)]) for b in bars]
         staves = '\\new PianoStaff << \\new Staff { \\clef "treble" \\right } \\new Staff { \\clef "bass" \\left } >>'
         return define("right", right) + "\n" + define("left", left), staves
     every = sorted(p for n in part["notes"] for p in n["p"])
@@ -139,7 +176,7 @@ def lilypond(part, song, beats):
     """The whole .ly file of one part."""
     n_bars = (len(beats) - 1) // 4
     key = song.get("key", "c \\minor")
-    sharp, kind = has_sharps(key), part["part"]
+    sharp, kind = sharps(key), part["part"]
     bars = line(part["notes"], n_bars, how=song.get("feel", EVEN))
     starts = sorted({1, *(s[0] for s in song.get("sections", []) if s[0] <= n_bars)})
     breaks = line_breaks(starts, n_bars)
