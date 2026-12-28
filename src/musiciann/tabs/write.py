@@ -170,8 +170,8 @@ def build(notes, song, beats, drums=None):
     return out
 
 
-def musescore(file):
-    """The same as a MuseScore score with the tablature under the notes; None without MuseScore.
+def musescore(file, tidy=None):
+    """The same as a MuseScore score with the tablature under the notes; None without MuseScore. tidy(from, to) may improve the score.
 
     Opened directly, a .gp5 shows only the notes there: the tablature needs --gp-linked."""
     program = shutil.which("mscore") or next(iter(sorted(glob.glob("/Applications/MuseScore*.app/Contents/MacOS/mscore"))), None)
@@ -182,7 +182,14 @@ def musescore(file):
     if not os.path.exists(out):
         return None
     with tempfile.TemporaryDirectory() as d:  # it writes scores that it then refuses to open, without a word
-        if subprocess.run([program, "-o", f"{d}/check.mid", out], capture_output=True, timeout=120).returncode:
+        opens = lambda score: subprocess.run([program, "-o", f"{d}/check.mid", score], capture_output=True, timeout=120).returncode == 0
+        if tidy:
+            better = f"{d}/tidy.mscz"
+            tidy(out, better)
+            if opens(better):
+                shutil.copyfile(better, out)
+                return out
+        if not opens(out):
             os.remove(out)
             print("!! MuseScore could not open its own version of this file, so there is no .mscz")
             return None

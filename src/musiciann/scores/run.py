@@ -217,6 +217,7 @@ def main_write(argv):
     from .engrave import draw, engrave
     from .feel import swings
     from .kit import correct, one_cymbal
+    from .tidy import tidy
     from .write import build
 
     w = argv[0]
@@ -240,7 +241,8 @@ def main_write(argv):
     print(f"{file}: {len(tab.measureHeaders)} bars, {', '.join(t.name for t in tab.tracks)}")
     if left:
         print("  hardly any notes, left out:", ", ".join(left))
-    print(musescore(file) or "  no MuseScore: open the .gp5 in Guitar Pro or TuxGuitar")
+    neat = lambda old, new: tidy(old, new, [p["part"] for p in parts])
+    print(musescore(file, neat) or "  no MuseScore: open the .gp5 in Guitar Pro or TuxGuitar")
     remember(both, w)
     failed = 0
     with ThreadPoolExecutor(3) as pool:
