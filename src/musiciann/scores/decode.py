@@ -32,11 +32,12 @@ class Habits:
         """Every way to hold the hand on this instrument: (pitches as a table of 0/1, [((string, fret), …)], position, log probability)"""
         notes, position, prob = [], [], []
         n, codes = len(tuning), s.z[f"shape_{part}"]
-        for code, p in zip(codes, s.z[f"shape_{part}_p"]):
-            strings = [n + k for k in range(-6, 0) if code[k + 6] > -9]
-            if not strings or strings[0] < 0:
-                continue
-            rel = [int(code[k - n + 6]) for k in strings]
+        known = -int(np.where((codes > -9).any(0))[0][0]) + 6  # strings that the tabs in the archive use
+        for code, p, down in ((c, p, d) for d in range(max(0, n - known) + 1) for c, p in zip(codes, s.z[f"shape_{part}_p"])):
+            strings = [n + k - down for k in range(-6, 0) if code[k + 6] > -9]
+            if not strings or strings[0] < 0 or (down and strings[0] >= n - known - down + 1):
+                continue  # the same shape on lower strings only to reach the additional ones
+            rel = [int(code[k - n + 6 + down]) for k in strings]
             size = min(len(strings), 3) - 1
             for at in range(0, 20):
                 if at == 0 and any(r < 0 for r in rel):

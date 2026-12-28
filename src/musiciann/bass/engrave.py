@@ -7,7 +7,7 @@ import subprocess
 import numpy as np
 
 from ..env import LILYPOND
-from ..theory import form_words, key_words, note_name
+from ..theory import form_words, key_words, note_name, quoted
 from .score import EADG
 
 SHARPS = ["c", "cis", "d", "dis", "e", "f", "fis", "g", "gis", "a", "ais", "b"]
@@ -100,6 +100,8 @@ def chord_markup(s, sz=0.5):
     par = s.startswith("(")
     q = s[1:-1] if par else s
     m = re.match(r"([A-G])(b?)(.*)", q)
+    if not m:  # N.C.
+        return f"\\markup \\fontsize #{sz} \\sans \\bold {quoted(s)}"
     parts = re.split(r"(b(?=\d))", m[3])
     b = " ".join("\\raise #0.5 \\fontsize #-4 \\flat" if x == "b" else f'\\fontsize #-1 "{x}"' for x in parts if x)
     r = f'"{m[1]}"' + (" \\raise #0.6 \\fontsize #-3 \\flat" if m[2] else "") + " " + b

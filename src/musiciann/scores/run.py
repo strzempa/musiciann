@@ -1,13 +1,16 @@
 """The three steps of `musiciann score`, each in its own environment: hear (notes), guess (stem), write (notes)."""
 
+import hashlib
 import json
 import os
 import pickle
 from concurrent.futures import ThreadPoolExecutor
+from itertools import count
 from pathlib import Path
 
 import numpy as np
 
+from ..bass.draft import names
 from .feel import TRIPLETS
 
 WEIGHTS = Path(__file__).with_name("net.npz")
@@ -68,7 +71,7 @@ def main_hear(argv):
         print(f"!! the stems have {count} beats in a bar, but the score knows only 4/4: the notes are right, the bar lines are not")
     heard, power = listen(f"{w}/D", beats, cents(w), separate_files(f"{w}/D"), how=how)
     if not heard:
-        raise SystemExit(f"!! nothing to hear in {w}/D")
+        print("!! only drums here: nothing to hear in the other stems")
     everything = np.sum([p for k, p in power.items() if k not in SEPARATE], 0)
     plays = {f"{k}|plays": playing(power[k], everything) for k in heard}
     np.savez_compressed(f"{w}/heard.npz", feel=how, **{f"{k}|{i}": x for k, v in heard.items() for i, x in enumerate(v)}, **plays)
@@ -172,6 +175,39 @@ def parts_of(w, song, voice=None):
     return out, left
 
 
+def keep_corrected(files, w):
+    """A score that was changed in another program since it was written here gets a new name, so writing again does not destroy it."""
+    log = f"{w}/written.json"
+    ours = json.load(open(log, encoding="utf-8")) if os.path.exists(log) else {}
+    for file in files:
+        if not os.path.exists(file) or ours.get(os.path.basename(file)) == fingerprint(file):
+            continue
+        base, kind = os.path.splitext(file)
+        free = next(f for i in count(1) if not os.path.exists(f := f"{base} - corrected {i}{kind}"))
+        os.rename(file, free)
+        print(f"kept your version: {free}")
+
+
+def remember(files, w):
+    """Writes down what the files look like fresh from here, for `keep_corrected`."""
+    with open(f"{w}/written.json", "w", encoding="utf-8") as f:
+        json.dump({os.path.basename(x): fingerprint(x) for x in files if os.path.exists(x)}, f)
+
+
+def fingerprint(file):
+    with open(file, "rb") as f:
+        return hashlib.sha256(f.read()).hexdigest()
+
+
+def song_of(w):
+    """song.json, with the names from the folder and the feel that was heard."""
+    song = json.load(open(f"{w}/song.json", encoding="utf-8")) if os.path.exists(f"{w}/song.json") else {}
+    how = feel_heard(w)
+    if song.get("feel", how) != how:
+        raise SystemExit('!! "feel" in song.json has changed: run the whole `musiciann score` again, it has to listen in other places')
+    return names(f"{w}/D") | song | dict(feel=how)
+
+
 def main_write(argv):
     """musiciann score write <work folder>: guess.npz + song.json + drums.pkl → the score (.gp5, .mscz) and a PDF for every part"""
     import guitarpro as gp
@@ -185,8 +221,7 @@ def main_write(argv):
 
     w = argv[0]
     beats = beats_of(w)
-    song = json.load(open(f"{w}/song.json", encoding="utf-8"))
-    song["feel"] = feel_heard(w)
+    song = song_of(w)
     played = pickle.load(open(f"{w}/drums.pkl", "rb")) if os.path.exists(f"{w}/drums.pkl") else None
     song.setdefault("swing", song["feel"] != TRIPLETS and swings(played, beats))
     parts, left = parts_of(w, song, bass_voice(w, beats, song["feel"]))
@@ -199,11 +234,14 @@ def main_write(argv):
         raise SystemExit("!! no notes in any part")
     tab = build(parts, song, beats, drums)
     file = f"{w}/{song.get('title', 'song').replace('/', '-')} - score.gp5"
+    both = [file, os.path.splitext(file)[0] + ".mscz"]
+    keep_corrected(both, w)
     gp.write(tab, file, version=(5, 1, 0))
     print(f"{file}: {len(tab.measureHeaders)} bars, {', '.join(t.name for t in tab.tracks)}")
     if left:
         print("  hardly any notes, left out:", ", ".join(left))
     print(musescore(file) or "  no MuseScore: open the .gp5 in Guitar Pro or TuxGuitar")
+    remember(both, w)
     failed = 0
     with ThreadPoolExecutor(3) as pool:
         for part, (done, bad) in zip(parts, pool.map(lambda p: engrave(p, song, beats, w), parts)):
@@ -212,7 +250,8 @@ def main_write(argv):
             for x in bad[:3]:
                 print("   ", x)
     if drums:
-        text = lilypond(drums, grids, beats, song.get("title", ""), song.get("performer", ""), sections(w, beats))
+        marks = {m: (letter, " ".join(more)) for m, letter, *more in song["sections"]} if "sections" in song else sections(w, beats)
+        text = lilypond(drums, grids, beats, song.get("title", ""), song.get("performer", ""), marks)
         done, bad = draw(text, f"{song.get('title', 'song')} - drums".replace("/", "-"), w)
         print(done or "!! no PDF for the drums")
         failed += done is None

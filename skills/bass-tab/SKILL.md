@@ -52,7 +52,7 @@ tell which way, so all notes may be a semitone off. Ask which key the song is in
 `$M score "<stems folder>" [work folder]` (about 2 min, CPU only): `<title> - <part>.pdf` for every instrument, one `- score.gp5` and `- score.mscz`.
 It does the steps above by itself and keeps a corrected `song.json`; to redo only the pages after a correction: `$M score write <work>`.
 - Run `$M instruments "<stems folder>"` first when the user wants piano, winds, strings or separate guitars (it needs the GPU and much memory; ask).
-- Look at the rendered pages and check `feel` (sixteenths or triplets) and the key; both can be set in `song.json`.
+- Look at the rendered pages and check `feel` (sixteenths or triplets) and the key; both can be set in `song.json`. After a change of `feel` run the whole `$M score` again.
 - Give the parts as a draft and say which ones are weak. What was measured: `docs/scores.md`.
 - Judge a change with songs that the network has not seen. The numbers in the docs come from such songs.
 

@@ -1,8 +1,11 @@
+import os
+
 import numpy as np
 import pytest
 
 from musiciann.env import LILYPOND
-from musiciann.scores.engrave import above, bar_text, clef, engrave, hands, lilypond, music, rests, sharps, tie_on
+from musiciann.parts.drums import lilypond as drum_page
+from musiciann.scores.engrave import above, bar_text, clef, draw, engrave, hands, lilypond, music, rests, sharps, tie_on
 from musiciann.scores.write import line
 
 BEATS = np.arange(0, 32.01, 0.5)  # 16 bars
@@ -102,3 +105,17 @@ def test_the_weaker_parts_are_called_a_sketch():
     page = lambda kind: lilypond(dict(part=kind, name="Part", notes=riff([0], 60)), SONG, BEATS)
     assert "rough sketch" in page("vocals") and "rough sketch" in page("keys")
     assert "rough sketch" not in page("bass") + page("guitar")
+
+
+def test_song_json_written_by_hand():
+    song = dict(key="as \\major", sections=[[1, "A"]], patterns=dict(p=[[["N.C.", 4]]]), harmony=[[1, 1, "p"]])
+    text = lilypond(dict(part="bass", name="Bass", notes=riff([0])), song, BEATS)
+    assert "key: A♭ major" in text and "N.C." in text
+
+
+@pytest.mark.skipif(not LILYPOND.exists(), reason="no LilyPond")
+def test_a_title_that_looks_like_an_option(tmp_path):
+    file, _ = draw(
+        drum_page({(0, 0): {"kick"}}, {0: "8"}, BEATS, 'Say "hi"', "", {1: ('A"', 'the "verse"')}), "-Dash - drums", str(tmp_path)
+    )
+    assert file and os.path.getsize(file) > 1000

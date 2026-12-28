@@ -15,7 +15,7 @@ import numpy as np
 
 from ..chords import QL, best, chroma, decode
 from ..labels import read_parts
-from ..theory import FLAT, SHARP
+from ..theory import FLAT, SHARP, pitch_class
 from .score import EADG
 
 TYPES = [*QL, ("", [0, 4, 7], 1.06), ("-", [0, 3, 7], 1.06), ("5", [0, 7], 0.9)]  # triads: rock rarely plays the seventh
@@ -97,7 +97,7 @@ def lily_key(key):
 def read_key(name):
     """es \\minor → (3, True)"""
     tonic, mode = name.split()
-    return (LILY_FLAT if tonic in LILY_FLAT else LILY_SHARP).index(tonic), mode == "\\minor"
+    return (pitch_class(tonic[0].upper()) + {"": 0, "s": -1, "es": -1, "is": 1}[tonic[1:]]) % 12, mode == "\\minor"
 
 
 def chords(E, key):

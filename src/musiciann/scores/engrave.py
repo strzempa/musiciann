@@ -9,7 +9,7 @@ from itertools import groupby
 from ..bass.draft import read_key
 from ..bass.engrave import DURATION, chord_markup, expand_harmony, form_lines, has_sharps, line_breaks, note_name, pitch
 from ..env import LILYPOND
-from ..theory import key_words
+from ..theory import key_words, quoted
 from .feel import EVEN
 from .write import TRACKS, line
 
@@ -51,10 +51,6 @@ def clef(kind, notes):
     ends = [(min(n["p"]), max(n["p"])) for n in notes]
     outside = lambda name: sum(max(0, CLEFS[kind][name][0] - low) + max(0, high - CLEFS[kind][name][1]) for low, high in ends)
     return min(CLEFS[kind], key=outside)
-
-
-def quoted(text):
-    return '"' + str(text).replace("\\", "").replace('"', "'") + '"'
 
 
 def sharps(key):
@@ -143,7 +139,7 @@ def above(song, n_bars, beats, texts, joined):
             continue
         text = ""
         if m in marks:
-            _, letter, more = marks[m]
+            _, letter, more = (*marks[m], "")[:3]
             t = int(beats[4 * (m - 1)])
             more = re.sub(r"\b([A-G])b(?=m|\b)", r"\1♭", more)
             time = quoted(f"{more}  ({t // 60}:{t % 60:02d})".strip())
@@ -230,7 +226,7 @@ def draw(text, name, folder):
     os.makedirs(ly, exist_ok=True)
     with open(f"{ly}/{name}.ly", "w", encoding="utf-8") as f:
         f.write(text)
-    r = subprocess.run([str(LILYPOND), "-o", os.path.join("..", name), f"{name}.ly"], capture_output=True, text=True, cwd=ly)
+    r = subprocess.run([str(LILYPOND), "-o", os.path.join("..", name), f"./{name}.ly"], capture_output=True, text=True, cwd=ly)
     bad = [x for x in r.stderr.splitlines() if "error" in x.lower() or "warning" in x.lower()]
     file = os.path.join(folder, f"{name}.pdf")
     return (file if r.returncode == 0 and os.path.exists(file) else None), bad

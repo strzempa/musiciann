@@ -153,3 +153,11 @@ def test_a_repeated_note_stays_in_its_place():
 def test_a_fast_line_stays_under_the_hand():
     frets = [f for _, f in played([40, 43, 45, 40, 28, 40, 43, 45], [28, 33, 38, 43]) if f]
     assert max(frets) - min(frets) <= 4
+
+
+def test_the_lowest_of_seven_strings_is_used():
+    seven = [35, 40, 45, 50, 55, 59, 64]
+    attack = np.full((16, 88), 0.005)
+    attack[::4, [35 - 21, 42 - 21]] = 0.97
+    path = neck(attack, np.arange(0, 16, 4), HABITS, "guitar", seven)
+    assert all(sorted(seven[s] + f for s, f in shape) == [35, 42] for _, shape in path)

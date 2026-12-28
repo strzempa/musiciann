@@ -6,12 +6,13 @@ from ..bass.score import EADG
 from ..tabs.write import BAR, VALUE, chord_names, drum_line, key_name, pieces, plain, tempos
 from .feel import EVEN, ticks
 
-# part → (name of the track, MIDI program, strings from the lowest; instruments without strings get some, because the format needs them)
+# part → (name of the track, MIDI program, strings from the lowest; instruments without strings get some, because the format needs them:
+# keys and others those that lose the fewest notes of the chords in tabs, 1 to 3 in a thousand)
 TRACKS = {
     "vocals": ("Vocals", 53, [36, 43, 50, 57, 64, 71]),
     "guitar": ("Guitar", 27, [40, 45, 50, 55, 59, 64]),
-    "keys": ("Keys", 0, [24, 36, 48, 60, 72, 84]),
-    "other": ("Other", 48, [36, 48, 55, 62, 69, 79]),
+    "keys": ("Keys", 0, [24, 35, 42, 53, 59, 64, 73]),
+    "other": ("Other", 48, [24, 33, 41, 53, 59, 64, 76]),
     "bass": ("Bass", 33, EADG),
 }
 MOST = 24  # frets

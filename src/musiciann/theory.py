@@ -39,3 +39,8 @@ def form_words(parts):
             out.append(p)
         letter = len(p) == 1
     return " - ".join(out)
+
+
+def quoted(text):
+    """Text for LilyPond."""
+    return '"' + str(text).replace("\\", "").replace('"', "'") + '"'

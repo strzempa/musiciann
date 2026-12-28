@@ -15,6 +15,7 @@ from ..bass.score import beat_position
 from ..env import LILYPOND
 from ..labels import read_parts
 from ..layout import path
+from ..theory import quoted
 
 SR, HOP = 22050, 128
 # stem → (letter in 03a…03f, quieter than the loud hits by at most dB, attack at least … of the strong ones, LilyPond, MIDI, voice)
@@ -150,19 +151,19 @@ def lilypond(score, grids, beats, title, performer="", marks=None):
             text, since = "\\break " if m > 1 else "", 0
         if m in marks:
             letter, name = marks[m]
-            boxed = f'\\bold \\box \\pad-markup #0.2 "{letter}" ' if letter else ""
+            boxed = f"\\bold \\box \\pad-markup #0.2 {quoted(letter)} " if letter else ""
             t = int(beats[4 * (m - 1)])
-            text += f'\\mark \\markup {{ \\sans {boxed}\\fontsize #-2 "{name}  ({t // 60}:{t % 60:02d})" }} '
+            text += f"\\mark \\markup {{ \\sans {boxed}\\fontsize #-2 {quoted(f'{name}  ({t // 60}:{t % 60:02d})')} }} "
         since += 1
         line.append(f"{text}s1 | % {m}")
     join = lambda bars: "\n".join(f"{b} | % {i}" for i, b in enumerate(bars, 1))
-    return f'''\\version "2.24.0"
+    return f"""\\version "2.24.0"
 #(set-global-staff-size 17)
 \\paper {{ #(set-paper-size "a4") left-margin = 13\\mm right-margin = 13\\mm top-margin = 11\\mm bottom-margin = 11\\mm ragged-last-bottom = ##t
  property-defaults.fonts.serif = "Helvetica Neue" property-defaults.fonts.sans = "Helvetica Neue"
  system-system-spacing = #'((basic-distance . 13) (minimum-distance . 11) (padding . 2)) print-page-number = ##f
  oddFooterMarkup = \\markup \\fill-line {{ \\fontsize #-3 "Automatic transcription of a recording, to be checked by ear" \\fontsize #-3 \\fromproperty #'page:page-number-string }} evenFooterMarkup = \\oddFooterMarkup }}
-\\header {{ title = "{title}" subtitle = "drums" poet = "{performer}" tagline = ##f }}
+\\header {{ title = {quoted(title)} subtitle = "drums" poet = {quoted(performer)} tagline = ##f }}
 \\score {{ <<
  \\new Dynamics {{ \\time 4/4
 {chr(10).join(line)}
@@ -173,7 +174,7 @@ def lilypond(score, grids, beats, title, performer="", marks=None):
 {join(feet)}
  }} }} >> >>
  \\layout {{ indent = 0 \\context {{ \\Score \\override RehearsalMark.self-alignment-X = #LEFT \\override RehearsalMark.padding = #2 \\override BarNumber.font-size = #-3 }} }} }}
-'''
+"""
 
 
 def midi(played, file):

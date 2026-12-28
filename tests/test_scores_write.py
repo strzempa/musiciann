@@ -3,7 +3,7 @@ import pytest
 
 gp = pytest.importorskip("guitarpro")
 
-from musiciann.scores.write import build, line, place, sounds  # noqa: E402
+from musiciann.scores.write import TRACKS, build, line, place, sounds  # noqa: E402
 
 SONG = dict(title="Demo", performer="Nobody", key="a \\minor", sections=[[1, "A", ""], [2, "B", ""]])
 BEATS = np.arange(0, 8.01, 0.5)  # four bars at 120 BPM
@@ -41,3 +41,17 @@ def test_the_file_holds_what_was_written(tmp_path):
     assert got["Electric guitar"] == [(0, 0, [40, 47, 52])]
     assert got["Keys"] == [(0, 9, [60, 64, 67]), (1, 0, [48])]
     assert tab.tempo == 120
+
+
+@pytest.mark.parametrize("kind", ["keys", "other"])
+def test_close_chords_keep_their_notes(kind):
+    strings = TRACKS[kind][2]
+    lost = []
+    for root in range(48, 80):
+        for shape in ((0, 3, 7), (0, 4, 7), (0, 3, 7, 10), (0, 4, 7, 11)):
+            chord = [root + i for i in shape]
+            hand = place(chord, strings)
+            assert len({s for s, _ in hand}) == len(hand) and {strings[s] + f for s, f in hand} <= set(chord)
+            lost.append(len(chord) - len(hand))
+    assert np.mean(lost) < 0.15
+    assert sorted(strings[s] + f for s, f in place([62, 65, 69], strings)) == [62, 65, 69]

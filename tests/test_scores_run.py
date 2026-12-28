@@ -70,3 +70,23 @@ def test_the_meter_comes_from_the_bar_labels(tmp_path, count):
     starts = beats[::count]
     (tmp_path / "Bars.txt").write_text("".join(f"{t:.6f}\t{t:.6f}\t{k}\n" for k, t in enumerate(starts, 1)))
     assert run.meter(str(tmp_path), beats) == count
+
+
+def test_a_score_corrected_by_hand_is_not_overwritten(tmp_path):
+    ours, w = tmp_path / "Song - score.gp5", str(tmp_path)
+    ours.write_text("written here")
+    run.remember([str(ours), str(tmp_path / "Song - score.mscz")], w)
+    run.keep_corrected([str(ours)], w)
+    assert ours.exists()  # nothing changed: it may be written again
+    for i in (1, 2):
+        ours.write_text(f"corrected {i}")
+        run.keep_corrected([str(ours)], w)
+        assert not ours.exists() and (tmp_path / f"Song - score - corrected {i}.gp5").read_text() == f"corrected {i}"
+
+
+def test_another_feel_has_to_be_heard_first(tmp_path):
+    np.savez(tmp_path / "heard.npz", feel="even")
+    assert run.song_of(str(tmp_path))["feel"] == "even"  # without song.json too
+    (tmp_path / "song.json").write_text(json.dumps(dict(title="T", feel="triplets")))
+    with pytest.raises(SystemExit, match="listen"):
+        run.song_of(str(tmp_path))

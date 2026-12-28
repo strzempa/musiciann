@@ -8,7 +8,7 @@ bin/musiciann score "My Song - stems"           # about 2 minutes; the result is
 | file | what it is |
 |---|---|
 | `<title> - bass.pdf`, `- guitar.pdf`, `- vocals.pdf`, … | one part for one player, four bars in a line |
-| `<title> - score.gp5` | everything together, for Guitar Pro or TuxGuitar: play it, slow it down, loop it, correct it |
+| `<title> - score.gp5` | everything together, for Guitar Pro or TuxGuitar: play it, slow it down, loop it, correct it. A file that you changed is kept as `… - score - corrected 1.gp5` (or `.mscz`) when the score is written again |
 | `<title> - score.mscz` | the same for MuseScore Studio, when it is installed |
 
 Bass and guitar have notes and tablature, keys have two staves. A bar equal to the one before is a repeat sign and a long rest is one bar.
