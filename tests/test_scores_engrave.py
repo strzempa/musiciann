@@ -81,3 +81,9 @@ def test_an_unusual_tuning_is_printed():
     low = dict(part="guitar", name="Guitar", notes=[dict(t=0, d=4, p=[38], at=[[0, 0]])], tuning=[38, 45, 50, 55, 59, 64])
     assert "tuning: D – A – D – G – B – E" in lilypond(low, SONG, BEATS)
     assert "tuning:" not in lilypond(low | dict(tuning=None), SONG, BEATS)
+
+
+def test_the_key_and_the_form_are_under_the_title():
+    text = lilypond(dict(part="bass", name="Bass", notes=riff([0])), SONG, BEATS)
+    assert '"key: A minor"' in text and '"form: A B"' in text
+    assert "form:" not in lilypond(dict(part="bass", name="Bass", notes=riff([0])), dict(key="a \\minor"), BEATS)

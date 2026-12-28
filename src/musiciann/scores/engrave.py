@@ -7,7 +7,7 @@ import subprocess
 from itertools import groupby
 
 from ..bass.draft import read_key
-from ..bass.engrave import DURATION, chord_markup, expand_harmony, has_sharps, line_breaks, note_name, pitch
+from ..bass.engrave import DURATION, chord_markup, expand_harmony, form_lines, has_sharps, line_breaks, note_name, pitch
 from ..env import LILYPOND
 from ..theory import key_words
 from .feel import EVEN
@@ -189,6 +189,8 @@ def lilypond(part, song, beats):
     info = f"key: {key_words(key)}" + ("   swung sixteenths" if song.get("swing") else "")
     if count and list(part.get("tuning") or TRACKS[kind][2]) != TRACKS[kind][2]:
         info += "   tuning: " + " – ".join(note_name(p)[:-1] for p in part["tuning"])
+    form = song.get("form") or next((text for name, text in form_lines(song.get("sections", []), n_bars) if name == "Form:"), "")
+    under = f"\\markup \\center-column {{ {quoted(info)} {quoted('form: ' + form) if form else ''} }}"
     return f"""\\version "2.24.0"
 #(set-global-staff-size 17)
 {defined}
@@ -198,7 +200,7 @@ def lilypond(part, song, beats):
  last-bottom-spacing = #'((basic-distance . 6) (minimum-distance . 6) (padding . 4))
  markup-system-spacing = #'((basic-distance . 5) (minimum-distance . 5) (padding . 3))
  oddFooterMarkup = \\markup \\fill-line {{ \\fontsize #-3 "Automatic transcription of a recording, to be checked by ear" \\fontsize #-3 \\fromproperty #'page:page-number-string }} evenFooterMarkup = \\oddFooterMarkup }}
-\\header {{ title = {quoted(song.get("title", ""))} subtitle = {quoted(part["name"].lower())} subsubtitle = {quoted(info)}
+\\header {{ title = {quoted(song.get("title", ""))} subtitle = {quoted(part["name"].lower())} subsubtitle = {under}
  composer = {quoted(song.get("composer", ""))} poet = {quoted(song.get("performer", ""))} tagline = ##f }}
 \\score {{ <<
  \\new Dynamics {{ {lines} }}
