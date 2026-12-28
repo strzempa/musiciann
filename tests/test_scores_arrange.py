@@ -1,8 +1,9 @@
 import numpy as np
 
 from musiciann.scores import arrange as A
+from musiciann.scores.arrange import agree
 from musiciann.scores.decode import Habits
-from musiciann.scores.listen import LOUDEST, playing, slots
+from musiciann.scores.listen import LOUDEST, one_voice, playing, slots
 
 HABITS = Habits()
 
@@ -86,3 +87,21 @@ def test_nothing_is_written_where_the_instrument_does_not_play():
 def test_bass_plays_one_note_at_a_time():
     notes = A.arrange(*probabilities([{0: [33, 45], 8: [28, 40]}] * 2), "bass", HABITS)
     assert all(len(n["p"]) == 1 for n in notes)
+
+
+def test_the_voice_decides_between_octaves():
+    attack = np.full((16, 88), 0.01)
+    attack[0, 33 - 21], attack[0, 45 - 21] = 0.4, 0.5
+    voice = np.zeros((16, 88))
+    voice[0, 33 - 21] = 0.9
+    assert agree(attack, voice)[0].argmax() == 33 - 21
+    assert np.allclose(agree(attack, voice)[1:], attack[1:])
+
+
+def test_one_voice_on_the_slots():
+    t = np.arange(0, 2, 0.01)
+    f = np.where(t < 1, 55.0, np.nan)
+    voice = one_voice(t, f, 0.0, np.array([0.0, 1.0, 2.0]))
+    assert np.allclose(voice[:4, 33 - 21], 1, atol=0.05) and voice[4:].sum() < 0.05
+    sharp = one_voice(t, f * 2 ** (40 / 1200), 40.0, np.array([0.0, 1.0, 2.0]))
+    assert np.allclose(sharp, voice, atol=0.05)

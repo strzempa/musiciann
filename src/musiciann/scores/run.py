@@ -11,7 +11,7 @@ import numpy as np
 from .feel import TRIPLETS
 
 WEIGHTS = Path(__file__).with_name("net.npz")
-KIT_WEIGHTS = Path(__file__).with_name("kit.npz")  # two networks, "a." and "b."
+KIT_WEIGHTS = Path(__file__).with_name("kit.npz")
 # file in instruments/ (made by `musiciann instruments`) → (which part of the network, track name, MIDI program)
 SEPARATE = {
     "Electric guitar": ("guitar", 27),
@@ -105,21 +105,20 @@ def main_guess(argv):
 
     from .kit import inputs as kit_inputs
     from .listen import slot_times
-    from .net import KitNet, drum_slots, inputs, load, predict, predict_kit
+    from .net import KitNet, drum_slots, inputs, load_all, predict, predict_kit
 
     w = argv[0]
     torch.set_num_threads(4)
-    net, heard = load(WEIGHTS), read_heard(w)
+    nets, heard = load_all(WEIGHTS), read_heard(w)
     times = slot_times(beats_of(w), feel_heard(w))
     played = pickle.load(open(f"{w}/drums.pkl", "rb")) if os.path.exists(f"{w}/drums.pkl") else {}
     drums, out = drum_slots(played, times), {}
     for name, part, now in band(heard):
-        for i, x in enumerate(predict(net, *inputs(now, part, drums))):
+        for i, x in enumerate(predict(nets, *inputs(now, part, drums))):
             out[f"{name}|{part}|{i}"] = x.astype(np.float16)
     np.savez_compressed(f"{w}/guess.npz", **out)
     if os.path.exists(f"{w}/kit.npy"):
-        nets = [load(KIT_WEIGHTS, KitNet, prefix) for prefix in ("a.", "b.")]
-        np.save(f"{w}/kit guess.npy", predict_kit(nets, kit_inputs(np.load(f"{w}/kit.npy"))))
+        np.save(f"{w}/kit guess.npy", predict_kit(load_all(KIT_WEIGHTS, KitNet), kit_inputs(np.load(f"{w}/kit.npy"))))
     print("guessed:", ", ".join(dict.fromkeys(k.split("|")[0] for k in out)))
 
 
@@ -135,14 +134,27 @@ def plays_in(w, name, part):
     return z[f"{name if name in SEPARATE else part}|plays"]
 
 
-def parts_of(w, song):
-    """The parts worth writing, ready for `write.build`."""
-    from .arrange import arrange
+def bass_voice(w, beats, how):
+    """[slots, 88] from pyin, which `bass transcribe` ran on the bass; None without it."""
+    from ..bass.pitch import cents
+    from .listen import one_voice
+
+    if not os.path.exists(f"{w}/pitch.npz"):
+        return None
+    z = np.load(f"{w}/pitch.npz")
+    return one_voice(z["t"], z["f"], cents(w), beats, how)
+
+
+def parts_of(w, song, voice=None):
+    """The parts worth writing, ready for `write.build`. voice = `bass_voice`"""
+    from .arrange import agree, arrange
     from .decode import Habits
 
     habits, out, left = Habits(), [], []
     triplets = song.get("feel") == TRIPLETS
     for (name, part), (attack, sound, struck) in read_guess(w).items():
+        if part == "bass" and voice is not None:
+            attack = agree(attack, voice)
         if triplets:
             struck[3::4] = 0.001  # no such place in a triplet beat
         tuning = song.get("tuning_midi") if part == "bass" else song.get("guitar_tuning_midi") if part == "guitar" else None
@@ -173,7 +185,7 @@ def main_write(argv):
     song["feel"] = feel_heard(w)
     played = pickle.load(open(f"{w}/drums.pkl", "rb")) if os.path.exists(f"{w}/drums.pkl") else None
     song.setdefault("swing", song["feel"] != TRIPLETS and swings(played, beats))
-    parts, left = parts_of(w, song)
+    parts, left = parts_of(w, song, bass_voice(w, beats, song["feel"]))
     drums, grids = quantize(played, beats) if played else (None, {})
     if drums and song["feel"] == TRIPLETS:
         drums = one_cymbal(drums)  # the network for the kit knows only sixteenths

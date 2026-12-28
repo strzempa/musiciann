@@ -114,13 +114,14 @@ class Net(nn.Module):
 
 
 @torch.no_grad()
-def predict(net, x, g):
-    """Probabilities: (attack [slots, 88], sound [slots, 88], anything struck [slots])"""
+def predict(nets, x, g):
+    """Probabilities: (attack [slots, 88], sound [slots, 88], anything struck [slots]), the average of the networks in logits"""
     x, g, notes, struck = torch.from_numpy(x), torch.from_numpy(g), [], []
     n = x.shape[1]
     for i in range(0, n, WINDOW):
         a, b = max(0, i - MARGIN), min(n, i + WINDOW + MARGIN)
-        o, s = net(x[None, :, a:b], g[None, a:b])
+        each = [net(x[None, :, a:b], g[None, a:b]) for net in nets]
+        o, s = (torch.stack(z).mean(0) for z in zip(*each))
         notes.append(o[0, :, i - a : i - a + WINDOW])
         struck.append(s[0, i - a : i - a + WINDOW])
     notes = torch.cat(notes, 1).sigmoid().numpy()
@@ -150,17 +151,22 @@ def predict_kit(nets, x):
     return np.mean([net(torch.from_numpy(x)[None])[0].sigmoid().numpy() for net in nets], 0)
 
 
-def load(file, kind=Net, prefix=""):
-    net = kind()
+def load_all(file, kind=Net):
+    """The networks of a file. They were trained apart, and together they make fewer mistakes than one."""
     weights = np.load(file)
-    names = [k for k in weights.files if k.startswith(prefix)]
-    net.load_state_dict({k.removeprefix(prefix): torch.from_numpy(weights[k].astype(np.float32)) for k in names})
-    return net.eval()
+    nets = []
+    for name in sorted({k.split(".")[0] for k in weights.files}):
+        own = {
+            k.removeprefix(name + "."): torch.from_numpy(weights[k].astype(np.float32)) for k in weights.files if k.startswith(name + ".")
+        }
+        net = kind(len(own["n.0.weight"]))
+        net.load_state_dict(own)
+        nets.append(net.eval())
+    return nets
 
 
-def save(file, **nets):
-    """Half precision is enough and takes half of the space. One network, or several under their names."""
-    name = lambda n, k: k if len(nets) == 1 else f"{n}.{k}"
+def save(file, nets):
+    """nets = {letter: network}. Half precision is enough and takes half of the space."""
     np.savez_compressed(
-        file, **{name(n, k): v.cpu().numpy().astype(np.float16) for n, net in nets.items() for k, v in net.state_dict().items()}
+        file, **{f"{n}.{k}": v.cpu().numpy().astype(np.float16) for n, net in nets.items() for k, v in net.state_dict().items()}
     )

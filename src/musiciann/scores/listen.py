@@ -149,6 +149,20 @@ def listen(folder, beats, cents=0.0, extra=None, processes=3, how=EVEN):
     return {k: x for k, (x, _) in heard.items() if x is not None}, {k: p for k, (_, p) in heard.items()}
 
 
+def one_voice(t, f, cents, beats, how=EVEN):
+    """[slots, 88]: the part of every slot in which this pitch is heard. t, f = time and frequency (nan = no pitch) of one voice."""
+    at = slot_times(beats, how)
+    ends = np.r_[at[1:], beats[-1]]
+    pitch = 69 + 12 * np.log2(f / 440) - cents / 100
+    out = np.zeros((len(at), 88), np.float32)
+    for k, (a, b) in enumerate(zip(np.searchsorted(t, at + 0.2 * (ends - at)), np.searchsorted(t, ends))):
+        heard = pitch[a:b][np.isfinite(pitch[a:b])]
+        for p in np.round(heard).astype(int) - 21:
+            if 0 <= p < 88:
+                out[k, p] += 1 / (b - a)
+    return out
+
+
 def playing(power, everything):
     """[bars] of True/False: does the instrument really play there? A bar much quieter than the loud bars of the same track and than
     the whole band is only what leaked from the other instruments. everything = power of the band."""
