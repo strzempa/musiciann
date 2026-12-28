@@ -126,3 +126,11 @@ def test_a_low_line_gets_the_strings_that_leave_the_most_open():
     assert draft.tuning(line(24, 29, 34, 39)) == [24, 29, 34, 39]  # everything four semitones down
     assert draft.tuning(line(24, 31, 36, 41)) == [24, 31, 36, 41]  # drop C
     assert draft.tuning(line(23, 28, 33, 38, 43)) == [23, 28, 33, 38, 43]  # five strings
+
+
+def test_a_major_key_with_a_minor_first_chord_is_minor():
+    bars = {1: [["Cm", 4]], 2: [["(Cm7)", 2], ["G", 2]], 3: [["Cm", 4]]}
+    assert draft.really_minor((0, False), bars)
+    assert not draft.really_minor((0, True), bars)  # is minor already
+    assert not draft.really_minor((7, False), bars)
+    assert not draft.really_minor((0, False), {1: [["Cmaj7", 4]], 2: [["C7sus", 4]], 3: [["C5", 4]]})

@@ -9,6 +9,7 @@ import argparse
 import json
 import os
 import pickle
+import re
 
 import numpy as np
 
@@ -122,6 +123,19 @@ def chords(E, key):
     return out
 
 
+def really_minor(key, bars, least=8):
+    """Is a "major" key minor, by the chords on its first note? (On 21 known songs right 16 times instead of 13. The other way round,
+    minor to major, it made more mistakes: over power chords the major third is often only an overtone.) least = beats"""
+    tonic, minor = key
+    count = 0
+    for symbol, beats in (c for bar in bars.values() for c in bar):
+        root = re.match(r"[A-G][b#]?", plain(symbol)).group()
+        kind = plain(symbol)[len(root) :]
+        if root in (FLAT[tonic], SHARP[tonic]) and "sus" not in kind and kind != "5":
+            count += beats if re.match(r"m(?!aj)", kind) else -beats
+    return not minor and count >= least
+
+
 def sections(rows, beats, n_bars):
     """[[bar, letter, description]] from the rows of Sections.txt; bar 1 always starts a section."""
     starts = beats[: 4 * n_bars : 4]
@@ -208,11 +222,15 @@ def propose(w, beats, key=None):
     E = evidence(w, beats, n_bars)
     if not E.sum():
         raise SystemExit("!! no notes to read the chords from")
-    key = key or find_key(E.sum((0, 1)))
+    pooled = pool(E)
+    if not key:
+        key = find_key(E.sum((0, 1)))
+        if really_minor(key, chords(pooled, key)):
+            key = (key[0], True)
     secs = sections(read_parts(f"{w}/D"), beats, n_bars)
     strings = tuning(load(w, "notes"))
     head = names(f"{w}/D") | (dict(tuning_midi=strings) if strings else {}) | dict(key=lily_key(key), sections=secs)
-    return head | form(secs, chords(pool(E), key), n_bars)
+    return head | form(secs, chords(pooled, key), n_bars)
 
 
 def main(argv):
