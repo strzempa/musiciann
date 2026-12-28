@@ -83,24 +83,28 @@ def rhythm(any_onset, habits, part, weight=0.2, repeat=0.6, threshold=0.0):
     return np.r_[out.reshape(-1), tail]
 
 
-def neck(pitch, where, habits, part, tuning, most=6, prior=0.1, move=0.1, need=-0.4):
+def neck(pitch, where, habits, part, tuning, most=6, prior=0.1, move=0.1, need=-0.4, again=0.5):
     """The best path of the hand: [(sixteenth, ((string, fret), …))]. pitch = probability of every pitch [sixteenths, 88]; where = sixteenths with a note,
-    most = notes at once."""
+    most = notes at once, again = cost of playing the same notes somewhere else on the neck than a moment ago."""
     table, notes, position, prob = habits.shapes(part, tuning)
     few = [i for i, shape in enumerate(notes) if len(shape) <= most]
     table, notes, position, prob = table[few], [notes[i] for i in few], position[few], prob[few]
     score = (logit(pitch[where]) - need) @ table.T + prior * prob
     moves = habits.moves(part)
+    sounds = np.unique(table, axis=0, return_inverse=True)[1].reshape(-1)  # the same number = the same notes
     best = np.argsort(-score, 1)[:, :KEEP]
     total, back = np.take_along_axis(score, best, 1), []
+    hand = position[best[0]] if len(where) else None  # where the hand is; an open string leaves it there
     for i in range(1, len(where)):
         gap = min(3, int(np.log2(max(1, where[i] - where[i - 1]))))
-        a, b = position[best[i - 1]], position[best[i]]
+        a, b = hand, position[best[i]]
         step = np.clip(b[None] - a[:, None], -12, 12) + 12
         cost = np.where((a[:, None] > 0) & (b[None] > 0), moves[gap][step], moves[gap].max() - 0.7)
-        cost = cost + 1.0 * (best[i - 1][:, None] == best[i][None])
-        ways = total[i - 1][:, None] + move * cost
+        equal = best[i - 1][:, None] == best[i][None]
+        elsewhere = (sounds[best[i - 1]][:, None] == sounds[best[i]][None]) & ~equal
+        ways = total[i - 1][:, None] + move * (cost + equal) - again * elsewhere
         back.append(ways.argmax(0))
+        hand = np.where(b > 0, b, a[back[-1]])
         total[i] = total[i] + ways.max(0)
     k, path = int(total[-1].argmax()) if len(where) else 0, []
     for i in range(len(where) - 1, -1, -1):

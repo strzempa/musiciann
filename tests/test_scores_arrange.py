@@ -2,7 +2,7 @@ import numpy as np
 
 from musiciann.scores import arrange as A
 from musiciann.scores.arrange import agree, guitar_tuning
-from musiciann.scores.decode import Habits
+from musiciann.scores.decode import Habits, neck
 from musiciann.scores.listen import LOUDEST, one_voice, playing, slots
 
 HABITS = Habits()
@@ -135,3 +135,21 @@ def test_the_guitar_is_tuned_like_the_bass():
     assert guitar_tuning(*low, bass=[26, 31, 36, 41]) == [38, 43, 48, 53, 57, 62]
     assert guitar_tuning(*low, bass=[26, 33, 38, 43]) == [38, 45, 50, 55, 59, 64]
     assert guitar_tuning(*low, bass=[28, 33, 38, 43]) == [38, 45, 50, 55, 59, 64]  # the bass does not go as low: no hint
+
+
+def played(pitches, tuning):
+    """Frets of a line of single eighths when the sound is certain."""
+    attack = np.full((2 * len(pitches), 88), 0.005)
+    for i, p in enumerate(pitches):
+        attack[2 * i, p - 21] = 0.97
+    return [shape[0] for _, shape in neck(attack, np.arange(0, 2 * len(pitches), 2), HABITS, "bass", tuning, 1)]
+
+
+def test_a_repeated_note_stays_in_its_place():
+    places = played([36, 36, 36, 33, 33, 33, 33, 33, 33, 33, 33, 28, 28], [28, 33, 38, 43])
+    assert len(set(places[3:11])) == 1
+
+
+def test_a_fast_line_stays_under_the_hand():
+    frets = [f for _, f in played([40, 43, 45, 40, 28, 40, 43, 45], [28, 33, 38, 43]) if f]
+    assert max(frets) - min(frets) <= 4
