@@ -128,3 +128,10 @@ def test_a_few_low_notes_are_leaks_from_the_bass():
     attack, struck = heard([[45, 52], [48, 55]])
     attack[0, 33 - 21] = 0.9
     assert guitar_tuning(attack, struck)[0] == 40
+
+
+def test_the_guitar_is_tuned_like_the_bass():
+    low = heard([[38, 45, 50], [41, 48, 53], [43, 50, 55]])
+    assert guitar_tuning(*low, bass=[26, 31, 36, 41]) == [38, 43, 48, 53, 57, 62]
+    assert guitar_tuning(*low, bass=[26, 33, 38, 43]) == [38, 45, 50, 55, 59, 64]
+    assert guitar_tuning(*low, bass=[28, 33, 38, 43]) == [38, 45, 50, 55, 59, 64]  # the bass does not go as low: no hint
