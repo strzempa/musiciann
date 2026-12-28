@@ -237,7 +237,9 @@ The bass tab assumes 4/4 and has no triplets. The chords proposed for it had the
 on seven jazz recordings. In 24 rock songs the root agreed with the bass of published tabs in 81% of the places.
 
 Bass and drums were compared with fan-made Guitar Pro tabs. Of the bass notes found in both, 86% had the right name and 65% also the right octave;
-about two thirds of the kick and snare hits were found. Have a tab yourself? `bin/musiciann compare work "Song.gp4"` shows how well your song came out.
+about two thirds of the kick and snare hits were found.
+`musiciann score` is better at it: on nine rock songs it had not seen, 67% right notes for the bass and 55% for the guitar, where two tabs of the same song
+agree on 74–75%. Keys, vocals and other instruments are much weaker: [docs/scores.md](docs/scores.md). Have a tab yourself? `bin/musiciann compare work "Song.gp4"` shows how well your song came out.
 All results: [docs/parts.md](docs/parts.md).
 
 ## Use it through Claude Code
