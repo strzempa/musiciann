@@ -16,8 +16,8 @@ from .write import TRACKS, line
 MIDDLE = 60  # keys: the right hand plays about from here up
 HAND = 12  # semitones that one hand reaches comfortably
 SPLITS = range(50, 70)
-CLEF = {"bass": "bass_8", "guitar": "treble_8", "other": "treble", "vocals": "treble"}
-LOW_CLEF = 55  # an "other" part whose middle note is lower gets the bass clef
+CLEF = {"bass": "bass_8", "guitar": "treble_8"}
+CLEFS = {"vocals": {"treble": (64, 77), "treble_8": (52, 65)}, "other": {"treble": (64, 77), "bass": (43, 57)}}  # lowest, highest line
 LENGTH = DURATION | {4: "8", 8: "4"}  # thirds of a beat are written inside a triplet
 CHORD_LENGTH = {1: "4", 2: "2", 3: "2.", 4: "1"}
 
@@ -41,6 +41,15 @@ def hands(notes):
         out.append(SPLITS[i])
         i = best[i]
     return out[::-1]
+
+
+def clef(kind, notes):
+    """The clef with the fewest ledger lines: a low voice is written an octave higher (the little 8), low winds in the bass clef."""
+    if kind in CLEF:
+        return CLEF[kind]
+    ends = [(min(n["p"]), max(n["p"])) for n in notes]
+    outside = lambda name: sum(max(0, CLEFS[kind][name][0] - low) + max(0, high - CLEFS[kind][name][1]) for low, high in ends)
+    return min(CLEFS[kind], key=outside)
 
 
 def quoted(text):
@@ -167,9 +176,7 @@ def staves_of(part, song, bars, whole, starts, breaks, sharp):
         left = [bar_text(b, sharp, keep=lambda p, n: p < split[id(n)]) for b in bars]
         staves = '\\new PianoStaff << \\new Staff { \\clef "treble" \\right } \\new Staff { \\clef "bass" \\left } >>'
         return define("right", right) + "\n" + define("left", left), staves
-    every = sorted(p for n in part["notes"] for p in n["p"])
-    low = kind == "other" and every and every[len(every) // 2] < LOW_CLEF
-    return define("notes", whole), f'\\new Staff {{ \\clef "{"bass" if low else CLEF[kind]}" \\notes }}'
+    return define("notes", whole), f'\\new Staff {{ \\clef "{clef(kind, part["notes"])}" \\notes }}'
 
 
 def lilypond(part, song, beats):

@@ -2,7 +2,7 @@ import numpy as np
 import pytest
 
 from musiciann.env import LILYPOND
-from musiciann.scores.engrave import above, bar_text, engrave, hands, lilypond, music, rests, sharps, tie_on
+from musiciann.scores.engrave import above, bar_text, clef, engrave, hands, lilypond, music, rests, sharps, tie_on
 from musiciann.scores.write import line
 
 BEATS = np.arange(0, 32.01, 0.5)  # 16 bars
@@ -87,3 +87,12 @@ def test_the_key_and_the_form_are_under_the_title():
     text = lilypond(dict(part="bass", name="Bass", notes=riff([0])), SONG, BEATS)
     assert '"key: A minor"' in text and '"form: A B"' in text
     assert "form:" not in lilypond(dict(part="bass", name="Bass", notes=riff([0])), dict(key="a \\minor"), BEATS)
+
+
+def test_the_clef_with_the_fewest_ledger_lines():
+    at = lambda *pitches: [dict(t=4 * i, d=4, p=[p]) for i, p in enumerate(pitches)]
+    assert clef("vocals", at(67, 72, 76)) == "treble"
+    assert clef("vocals", at(50, 55, 59)) == "treble_8"
+    assert clef("other", at(46, 50, 55)) == "bass"
+    assert clef("other", at(70, 74, 60)) == clef("other", []) == "treble"
+    assert clef("guitar", at(40)) == "treble_8"
