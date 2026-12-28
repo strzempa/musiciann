@@ -1,8 +1,9 @@
-# A score with all the instruments
+# A score with all the instruments (beta)
+
+This part is new and still being checked on real songs. The results below say what to expect; the command and its files may still change.
 
 ```bash
-bin/musiciann instruments "My Song - stems"     # optional: piano, guitars, winds and strings on tracks of their own
-bin/musiciann score "My Song - stems"           # about 2 minutes; the result is in "My Song - stems - notes"
+bin/musiciann score "My Song - stems"     # about 2 minutes; the result is in "My Song - stems - notes"
 ```
 
 | file | what it is |
@@ -10,6 +11,9 @@ bin/musiciann score "My Song - stems"           # about 2 minutes; the result is
 | `<title> - bass.pdf`, `- guitar.pdf`, `- vocals.pdf`, … | one part for one player, four bars in a line |
 | `<title> - score.gp5` | everything together, for Guitar Pro or TuxGuitar: play it, slow it down, loop it, correct it. A file that you changed is kept as `… - score - corrected 1.gp5` (or `.mscz`) when the score is written again |
 | `<title> - score.mscz` | the same for MuseScore Studio, when it is installed: tablature only for the guitars and the bass, keys on two staves |
+
+An instrument with a track of its own gets a part of its own: put `Piano.flac`, `Other keys.flac`, `Electric guitar.flac`, `Acoustic guitar.flac`, `Winds.flac`
+or `Strings.flac` in the folder `instruments` inside the stems folder. Musiciann has no command yet that makes these tracks.
 
 Bass and guitar have notes and tablature, keys have two staves. A bar equal to the one before is a repeat sign and a long rest is one bar.
 It is a draft to correct by ear, not an edition.
@@ -56,7 +60,7 @@ The bass was better in 8 of 9 songs, the guitar in all 9. The best song had 94% 
 With so few songs a new one can come out quite different.
 
 - **Vocals:** 37% right notes in 8 songs that the network had not seen in training, 58% of the places. Two of the nine set-aside songs had a vocal tab and gave 19%.
-- **Keys:** no better than before in the few songs with a keyboard tab (3 songs, 19 to 38% right notes). In one song the piano from `musiciann instruments`
+- **Keys:** no better than before in the few songs with a keyboard tab (3 songs, 19 to 38% right notes). In one song a separate piano track
   gave 38% instead of 26% from the common stem.
 - **Winds, strings, other:** hardly any tabs to compare with, and the results there were poor. Take these parts as a hint.
 - Keys, vocals and these instruments have "rough sketch" under the title. How sure the networks are does not tell how good a single song came out.
@@ -70,4 +74,4 @@ The networks in the repo were trained once more, on all songs, so these songs no
 - When the metronome counts twice as slow as the published tab, the notes are twice as short as there. They sound the same.
 - No bends, slides, hammer-ons or palm mutes.
 - Two guitars that share a stem are written as one part.
-- An instrument that the splitting put on another stem is missing. In rock songs the keys are often on `07 Other` or with the guitar, so run `instruments` first.
+- An instrument that the splitting put on another stem is missing. In rock songs the keys are often on `07 Other` or with the guitar, so separate tracks help.

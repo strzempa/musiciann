@@ -50,7 +50,7 @@ COMMANDS = {
     "bass check": ("notes", "bass.harmony:main_check", "<work folder>  does the score match the recording"),
     "drums transcribe": ("notes", "parts.drums:main_transcribe", "<stems folder> <work folder>  hits of every drum"),
     "drums engrave": ("notes", "parts.drums:main_engrave", "<work folder>  drums.pdf and drums.mid (after bass grid)"),
-    "score": ("sh", "score.sh", "<stems folder> [work folder]  a score with all instruments: Guitar Pro, MuseScore, PDF"),
+    "score": ("sh", "score.sh", "<stems folder> [work folder]  beta: a score with all instruments (Guitar Pro, MuseScore, PDF)"),
     "guitar-pro": ("notes", "tabs.write:main", "<work folder> [out.gp5]  bass, chords and drums as a Guitar Pro file"),
     "compare": ("notes", "tabs.compare:main", "<work folder> <tab.gp4…>  how well our notes match Guitar Pro tabs of the song"),
     "sheet prepare": ("sh", "prepare.sh", "<audio> <work folder> [BPM downbeat_second]  recording → material for a draft"),

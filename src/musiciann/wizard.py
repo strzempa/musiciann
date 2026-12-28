@@ -396,7 +396,7 @@ def ask_extras(beats=4):
         "Audacity project",
         "bass tab (PDF, MIDI, Guitar Pro) – a draft to correct",
         "drum part (PDF, MIDI) – a draft to correct",
-        "score with all instruments (Guitar Pro, MuseScore, a PDF for each) – a draft to correct",
+        "score with all instruments (Guitar Pro, MuseScore, a PDF for each) – beta, a draft to correct",
     ]
     has_audacity = Path("/Applications/Audacity.app").exists()
     wanted = choose_many("\nWhat else should I make?", options, 1 if has_audacity else 0)

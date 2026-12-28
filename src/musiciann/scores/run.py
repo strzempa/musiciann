@@ -16,7 +16,7 @@ from .feel import TRIPLETS
 
 WEIGHTS = Path(__file__).with_name("net.npz")
 KIT_WEIGHTS = Path(__file__).with_name("kit.npz")
-# file in instruments/ (made by `musiciann instruments`) → (which part of the network, track name, MIDI program)
+# file in <stems folder>/instruments → (which part of the network, track name, MIDI program)
 SEPARATE = {
     "Electric guitar": ("guitar", 27),
     "Acoustic guitar": ("guitar", 25),

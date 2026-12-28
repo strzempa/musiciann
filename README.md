@@ -17,7 +17,7 @@ Ready-made backing tracks often lack the song you want, the click, or the option
 | learn a bass line | PDF with notes, tablature and chords, plus MIDI | check the proposed chords and form |
 | read the drum part | PDF in drum notation, plus MIDI | check the cymbals and toms |
 | play the notes and correct them | Guitar Pro file (.gp5) with bass, chords and drums | open it in Guitar Pro, MuseScore or TuxGuitar |
-| have notes for the whole band | a PDF for every instrument and one Guitar Pro / MuseScore file with all of them | one command, then correct by ear |
+| have notes for the whole band (beta) | a PDF for every instrument and one Guitar Pro / MuseScore file with all of them | one command, then correct by ear |
 | have the tune on one page | lead sheet in a handwritten style (PDF, PNG, MIDI) | correct the automatic draft |
 
 It runs on your own computer: recordings are not uploaded anywhere. Only the programs and models are downloaded.
@@ -51,7 +51,7 @@ bin/musiciann
 
 It asks for a file (drag it from Finder into the window), asks a few questions and shows the progress. Enter takes the suggested answer, Ctrl+C stops.
 
-- **A recording:** splits it into tracks, and makes an Audacity project, a bass tab, a drum part and a score for all instruments if you want. The result goes to `songs/`.
+- **A recording:** splits it into tracks, and makes an Audacity project, a bass tab, a drum part and a score for all instruments (beta) if you want. The result goes to `songs/`.
 - **A folder with stems:** makes the project, tab, drum part or score from them.
 - **An Audacity project:** adds count-ins where you come in after silence, in a new version of the project.
 
@@ -180,7 +180,10 @@ bin/musiciann guitar-pro work                          # work/<title>.gp5
 
 Bass with frets, chord names, sections and (after `drums transcribe`) drums, for Guitar Pro or the free MuseScore Studio and TuxGuitar.
 
-## Write a score for the whole band
+## Write a score for the whole band (beta)
+
+> **Beta.** Bass and guitar are a useful draft, keys, vocals and other instruments only a rough sketch. Check it by ear before you play from it.
+> The command and its files may still change.
 
 ![A guitar part made by musiciann, from invented music](docs/images/score.png)
 
@@ -189,7 +192,7 @@ bin/musiciann score "My Song - stems"                  # about 2 minutes; the re
 ```
 
 A PDF for every instrument (tablature for bass and guitar, two staves for keys), and one Guitar Pro and MuseScore file with everybody in it.
-Run `bin/musiciann instruments "My Song - stems"` before, and the piano, the electric and acoustic guitar, winds and strings get parts of their own.
+When the stems folder has an `instruments` folder with the piano, the electric and acoustic guitar, winds and strings on tracks of their own, they get parts of their own.
 How it works, how good it is and what it cannot do: [docs/scores.md](docs/scores.md).
 
 ## Write a lead sheet
@@ -238,7 +241,7 @@ on seven jazz recordings. In 24 rock songs the root agreed with the bass of publ
 
 Bass and drums were compared with fan-made Guitar Pro tabs. Of the bass notes found in both, 86% had the right name and 65% also the right octave;
 about two thirds of the kick and snare hits were found.
-`musiciann score` is better at it: on nine rock songs it had not seen, 67% right notes for the bass and 55% for the guitar, where two tabs of the same song
+`musiciann score` (beta) is better at it: on nine rock songs it had not seen, 67% right notes for the bass and 55% for the guitar, where two tabs of the same song
 agree on 74–75%. Keys, vocals and other instruments are much weaker: [docs/scores.md](docs/scores.md). Have a tab yourself? `bin/musiciann compare work "Song.gp4"` shows how well your song came out.
 All results: [docs/parts.md](docs/parts.md).
 
