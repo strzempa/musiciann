@@ -4,15 +4,18 @@ the one before, long rests in one bar. Bass and guitar have tablature under the 
 import os
 import re
 import subprocess
+from itertools import groupby
 
 from ..bass.engrave import DURATION, chord_markup, expand_harmony, has_sharps, line_breaks, pitch, tuning_line
 from ..env import LILYPOND
 from ..theory import key_words
+from .feel import EVEN
 from .write import TRACKS, line
 
 MIDDLE = 60  # keys: from here up the right hand
 CLEF = {"bass": "bass_8", "guitar": "treble_8", "other": "treble", "vocals": "treble"}
 LOW_CLEF = 55  # an "other" part whose middle note is lower gets the bass clef
+LENGTH = DURATION | {4: "8", 8: "4"}  # thirds of a beat are written inside a triplet
 CHORD_LENGTH = {1: "4", 2: "2", 3: "2.", 4: "1"}
 
 
@@ -22,20 +25,27 @@ def quoted(text):
 
 def bar_text(bar, sharp, strings=None, keep=lambda p: True):
     """One bar in LilyPond. strings = number of strings when the string of every note should be given."""
-    words = []
-    for i, (_, d, n, _) in enumerate(bar):
+    words, thirds = [], []  # thirds = beat of a word that belongs to a triplet
+    for i, (at, d, n, _) in enumerate(bar):
+        thirds.append(at // 12 if d in (4, 8) else None)
         notes = [(p, s) for p, s in zip(n["p"], n["at"] or [None] * len(n["p"])) if keep(p)] if n else []
         if not notes:
-            words.append("r" + DURATION[d])
+            words.append("r" + LENGTH[d])
             continue
         tie = "~" if i + 1 < len(bar) and bar[i + 1][2] is n else ""
         string = lambda s: f"\\{strings - s[0]}" if strings and s else ""
         if len(notes) == 1:
             p, s = notes[0]
-            words.append(f"{pitch(p, sharp)}{DURATION[d]}{string(s)}{tie}")
+            words.append(f"{pitch(p, sharp)}{LENGTH[d]}{string(s)}{tie}")
         else:
-            words.append(f"<{' '.join(pitch(p, sharp) + string(s) for p, s in notes)}>{DURATION[d]}{tie}")
-    return "R1" if all(w[0] == "r" for w in words) else " ".join(words)
+            words.append(f"<{' '.join(pitch(p, sharp) + string(s) for p, s in notes)}>{LENGTH[d]}{tie}")
+    if all(w[0] == "r" for w in words):
+        return "R1"
+    text = []
+    for beat, group in groupby(zip(thirds, words), key=lambda x: x[0]):
+        inside = " ".join(w for _, w in group)
+        text.append(inside if beat is None else f"\\tuplet 3/2 {{ {inside} }}")
+    return " ".join(text)
 
 
 def ties_over(bars):
@@ -130,7 +140,7 @@ def lilypond(part, song, beats):
     n_bars = (len(beats) - 1) // 4
     key = song.get("key", "c \\minor")
     sharp, kind = has_sharps(key), part["part"]
-    bars = line(part["notes"], n_bars)
+    bars = line(part["notes"], n_bars, how=song.get("feel", EVEN))
     starts = sorted({1, *(s[0] for s in song.get("sections", []) if s[0] <= n_bars)})
     breaks = line_breaks(starts, n_bars)
     count = len(part.get("tuning") or TRACKS[kind][2]) if kind in ("bass", "guitar") else None
@@ -139,7 +149,7 @@ def lilypond(part, song, beats):
     inside = {m + k for m, n in joined.items() for k in range(1, n)}
     lines = "\n".join(("\\break " if m in breaks else "") + f"s1*{joined.get(m, 1)}" for m in range(1, n_bars + 1) if m not in inside)
     defined, staves = staves_of(part, song, bars, whole, starts, breaks, sharp)
-    info = f"key: {key_words(key)}"
+    info = f"key: {key_words(key)}" + ("   swung sixteenths" if song.get("swing") else "")
     if kind == "bass" and tuning_line(song):
         info += "   tuning: " + tuning_line(song)[0][1]
     return f"""\\version "2.24.0"

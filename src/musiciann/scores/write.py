@@ -4,8 +4,8 @@ import numpy as np
 
 from ..bass.score import EADG
 from ..tabs.write import BAR, VALUE, chord_names, drum_line, key_name, pieces, plain, tempos
+from .feel import EVEN, ticks
 
-UNIT = 3  # twelfths of a beat in a sixteenth
 # part → (name of the track, MIDI program, strings from the lowest; instruments without strings get some, because the format needs them)
 TRACKS = {
     "vocals": ("Vocals", 53, [36, 43, 50, 57, 64, 71]),
@@ -29,16 +29,30 @@ def place(pitches, strings):
     return out
 
 
-def line(notes, n_bars, cuts=()):
+def split(start, stop):
+    """Lengths that can be written; a stretch that starts or ends on a third of a beat is cut at the beats."""
+    first, last = -(-start // 12) * 12, stop // 12 * 12
+    if not {start % 12, stop % 12} & {4, 8}:
+        return pieces(start, stop)
+    if first > last:
+        return [(start, stop - start)]
+    head, tail = [(start, first - start)] if first > start else [], [(last, stop - last)] if stop > last else []
+    return [*head, *(pieces(first, last) if last > first else []), *tail]
+
+
+def line(notes, n_bars, cuts=(), how=EVEN):
     """Bar by bar [(position, length, note or None, is it a continuation)], everything in twelfths of a beat."""
     end, now, spans = n_bars * BAR, 0, []
-    for n in sorted(notes, key=lambda n: n["t"]):
-        start = n["t"] * UNIT
+    notes = sorted(notes, key=lambda n: n["t"])
+    for n, following in zip(notes, [*notes[1:], None]):
+        start = ticks(n["t"], how)
         if not now <= start < end:
             continue
         if start > now:
             spans.append((now, start, None))
-        now = min(start + n["d"] * UNIT, end)
+        now = min(ticks(n["t"] + n["d"], how), end)
+        if how != EVEN:  # a rest for the last third of a beat only makes the page harder to read
+            now = min(-(-now // 12) * 12, ticks(following["t"], how) if following else end)
         spans.append((start, now, n))
     if now < end:
         spans.append((now, end, None))
@@ -46,9 +60,17 @@ def line(notes, n_bars, cuts=()):
     for a, b, n in spans:
         stops = [a, *(e for e in edges if a < e < b), b]
         for u, v in zip(stops, stops[1:]):
-            for t, d in pieces(u, v):
+            for t, d in split(u, v):
                 bars[t // BAR].append((t % BAR, d, n, t > a))
     return bars
+
+
+def thirds(bar):
+    """MuseScore writes scores it cannot open when a triplet starts with its short note, so the long one becomes two tied ones."""
+    out = []
+    for at, d, n, tied in bar:
+        out += [(at, 4, n, tied), (at + 4, 4, n, n is not None)] if d == 8 and at % 12 == 4 else [(at, d, n, tied)]
+    return out
 
 
 def build(parts, song, beats, drums=None):
@@ -87,7 +109,10 @@ def build(parts, song, beats, drums=None):
         if m > 0 and m + 1 in speed:
             b.effect.mixTableChange = gp.MixTableChange(tempo=gp.MixTableItem(speed[m + 1], 0, True), hideTempo=False)
 
+    how = song.get("feel", EVEN)
     names = chord_names(song, n_bars)
+    if how != EVEN:  # there are no halves of a beat to put a chord on
+        names = {at // 12 * 12: name for at, name in names.items()}
     free = [c for c in range(64) if c % 16 != 9]  # channel 10 belongs to the drums
     for k, part in enumerate(parts):
         name, program, strings = TRACKS[part["part"]]
@@ -95,8 +120,8 @@ def build(parts, song, beats, drums=None):
         channel = gp.MidiChannel(channel=free[2 * k], effectChannel=free[2 * k + 1], instrument=part.get("program", program))
         t = track(part.get("name") or name, strings[::-1], channel)
         chords = names if k == 0 else {}
-        for m, bar in enumerate(line(part["notes"], n_bars, chords)):
-            for i, (at, length, n, tied) in enumerate(bar):
+        for m, bar in enumerate(line(part["notes"], n_bars, chords, how)):
+            for i, (at, length, n, tied) in enumerate(thirds(bar)):
                 hand = (n["at"] or place(n["p"], strings)) if n else []
                 b = beat(t.measures[m].voices[0], length, bool(hand))
                 b.text = plain(chords[m * BAR + at]) if m * BAR + at in chords else None

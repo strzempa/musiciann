@@ -9,6 +9,7 @@ from concurrent.futures import ProcessPoolExecutor
 import numpy as np
 
 from ..layout import stem
+from .feel import EVEN, WHERE
 
 STEMS = {"bass": "04 Bass", "guitar": "05 Guitar", "keys": "06 Keys", "other": "07 Other", "vocals": "01 Lead vocals"}
 SR, HOP = 22050, 256
@@ -85,14 +86,15 @@ def pool(time, x, start, stop, how):
     return np.stack([how(x[a:b], 0) for a, b in zip(i, j)])
 
 
-def slot_times(beats):
-    n = SLOTS * (len(beats) - 1)
-    return np.interp(np.arange(n) / SLOTS, np.arange(len(beats)), beats)
+def slot_times(beats, how=EVEN):
+    """Seconds of the four places of every beat, see `scores.feel`."""
+    at = (np.arange(len(beats) - 1)[:, None] + np.array(WHERE[how])).ravel()
+    return np.interp(at, np.arange(len(beats)), beats)
 
 
-def slots(f, beats):
+def slots(f, beats, how=EVEN):
     """([slots, 88, 5]: attack, sound, sound before, spectrum, its growth; [slots, 5]: hits low, middle, high, level, length of a slot)"""
-    at = slot_times(beats)
+    at = slot_times(beats, how)
     long = np.gradient(at)
     near = np.minimum(0.45 * long, 0.07)
     t = f["time"]
@@ -123,7 +125,7 @@ def bar_power(y, sr, beats):
 
 def hear(job):
     """One file → (slots, power of every bar); None instead of the slots of a silent file. cents = tuning of the recording above A = 440 Hz."""
-    file, beats, cents = job
+    file, beats, cents, how = job
     import librosa
     import soundfile as sf
 
@@ -135,15 +137,15 @@ def hear(job):
         return None, power
     f = frames(y)
     f["time"] = f["time"] * rate / sr
-    return slots(f, beats), power
+    return slots(f, beats, how), power
 
 
-def listen(folder, beats, cents=0.0, extra=None, processes=3):
+def listen(folder, beats, cents=0.0, extra=None, processes=3, how=EVEN):
     """({part: slots}, {part: power of every bar}) for the stems of a folder and for `extra` = {name: file}."""
     files = {k: stem(folder, name) for k, name in STEMS.items()} | (extra or {})
     files = {k: f for k, f in files.items() if os.path.exists(f)}
     with ProcessPoolExecutor(processes) as pool_:
-        heard = dict(zip(files, pool_.map(hear, [(f, beats, cents) for f in files.values()])))
+        heard = dict(zip(files, pool_.map(hear, [(f, beats, cents, how) for f in files.values()])))
     return {k: x for k, (x, _) in heard.items() if x is not None}, {k: p for k, (_, p) in heard.items()}
 
 

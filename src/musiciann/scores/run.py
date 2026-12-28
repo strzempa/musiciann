@@ -8,6 +8,8 @@ from pathlib import Path
 
 import numpy as np
 
+from .feel import TRIPLETS
+
 WEIGHTS = Path(__file__).with_name("net.npz")
 KIT_WEIGHTS = Path(__file__).with_name("kit.npz")  # two networks, "a." and "b."
 # file in instruments/ (made by `musiciann instruments`) → (which part of the network, track name, MIDI program)
@@ -39,25 +41,33 @@ def beats_of(w):
 def main_hear(argv):
     """musiciann score hear <work folder>: what is heard in every stem → heard.npz"""
     from ..bass.pitch import cents
+    from .feel import feel_of
     from .kit import hear_kit
     from .listen import listen, playing
 
     w = argv[0]
-    heard, power = listen(f"{w}/D", beats_of(w), cents(w), separate_files(f"{w}/D"))
+    beats = beats_of(w)
+    how = feel_of(w, beats)
+    heard, power = listen(f"{w}/D", beats, cents(w), separate_files(f"{w}/D"), how=how)
     if not heard:
         raise SystemExit(f"!! nothing to hear in {w}/D")
     everything = np.sum([p for k, p in power.items() if k not in SEPARATE], 0)
     plays = {f"{k}|plays": playing(power[k], everything) for k in heard}
-    np.savez_compressed(f"{w}/heard.npz", **{f"{k}|{i}": x for k, v in heard.items() for i, x in enumerate(v)}, **plays)
-    kit = hear_kit(f"{w}/D", beats_of(w))
+    np.savez_compressed(f"{w}/heard.npz", feel=how, **{f"{k}|{i}": x for k, v in heard.items() for i, x in enumerate(v)}, **plays)
+    kit = hear_kit(f"{w}/D", beats)
     if kit is not None:
         np.save(f"{w}/kit.npy", kit)
-    print("heard:", ", ".join(heard))
+    print("heard:", ", ".join(heard) + (", in triplets" if how != "even" else ""))
 
 
 def read_heard(w):
     z = np.load(f"{w}/heard.npz")
     return {k[:-2]: (z[k], z[f"{k[:-2]}|1"]) for k in z.files if k.endswith("|0")}
+
+
+def feel_heard(w):
+    """How the beat was divided when the stems were heard: the later steps have to use the same."""
+    return str(np.load(f"{w}/heard.npz")["feel"])
 
 
 def band(heard):
@@ -78,14 +88,13 @@ def main_guess(argv):
     import torch
 
     from .kit import inputs as kit_inputs
+    from .listen import slot_times
     from .net import KitNet, drum_slots, inputs, load, predict, predict_kit
 
     w = argv[0]
     torch.set_num_threads(4)
     net, heard = load(WEIGHTS), read_heard(w)
-    n = len(next(iter(heard.values()))[0])
-    beats = beats_of(w)
-    times = np.interp(np.arange(n) / 4, np.arange(len(beats)), beats)
+    times = slot_times(beats_of(w), feel_heard(w))
     played = pickle.load(open(f"{w}/drums.pkl", "rb")) if os.path.exists(f"{w}/drums.pkl") else {}
     drums, out = drum_slots(played, times), {}
     for name, part, now in band(heard):
@@ -116,7 +125,10 @@ def parts_of(w, song):
     from .decode import Habits
 
     habits, out, left = Habits(), [], []
+    triplets = song.get("feel") == TRIPLETS
     for (name, part), (attack, sound, struck) in read_guess(w).items():
+        if triplets:
+            struck[3::4] = 0.001  # no such place in a triplet beat
         tuning = song.get("tuning_midi") if part == "bass" else song.get("guitar_tuning_midi") if part == "guitar" else None
         notes = arrange(attack, sound, struck, part, habits, tuning, plays=plays_in(w, name, part))
         bars = len({n["t"] // 16 for n in notes})
@@ -135,15 +147,21 @@ def main_write(argv):
     from ..parts.drums import lilypond, quantize, sections
     from ..tabs.write import musescore
     from .engrave import draw, engrave
-    from .kit import correct
+    from .feel import swings
+    from .kit import correct, one_cymbal
     from .write import build
 
     w = argv[0]
     beats = beats_of(w)
     song = json.load(open(f"{w}/song.json", encoding="utf-8"))
+    song["feel"] = feel_heard(w)
+    played = pickle.load(open(f"{w}/drums.pkl", "rb")) if os.path.exists(f"{w}/drums.pkl") else None
+    song.setdefault("swing", song["feel"] != TRIPLETS and swings(played, beats))
     parts, left = parts_of(w, song)
-    drums, grids = quantize(pickle.load(open(f"{w}/drums.pkl", "rb")), beats) if os.path.exists(f"{w}/drums.pkl") else (None, {})
-    if drums and os.path.exists(f"{w}/kit guess.npy"):
+    drums, grids = quantize(played, beats) if played else (None, {})
+    if drums and song["feel"] == TRIPLETS:
+        drums = one_cymbal(drums)  # the network for the kit knows only sixteenths
+    elif drums and os.path.exists(f"{w}/kit guess.npy"):
         drums = correct(drums, np.load(f"{w}/kit guess.npy"))
     if not parts and not drums:
         raise SystemExit("!! no notes in any part")
