@@ -194,7 +194,9 @@ def lilypond(part, song, beats):
 {defined}
 \\paper {{ #(set-paper-size "a4") left-margin = 13\\mm right-margin = 13\\mm top-margin = 11\\mm bottom-margin = 11\\mm ragged-last-bottom = ##t
  property-defaults.fonts.serif = "Helvetica Neue" property-defaults.fonts.sans = "Helvetica Neue" print-page-number = ##f
- system-system-spacing = #'((basic-distance . 17) (minimum-distance . 14) (padding . 3.5))
+ system-system-spacing = #'((basic-distance . 17) (minimum-distance . 14) (padding . 5.5))
+ last-bottom-spacing = #'((basic-distance . 6) (minimum-distance . 6) (padding . 4))
+ markup-system-spacing = #'((basic-distance . 5) (minimum-distance . 5) (padding . 3))
  oddFooterMarkup = \\markup \\fill-line {{ \\fontsize #-3 "Automatic transcription of a recording, to be checked by ear" \\fontsize #-3 \\fromproperty #'page:page-number-string }} evenFooterMarkup = \\oddFooterMarkup }}
 \\header {{ title = {quoted(song.get("title", ""))} subtitle = {quoted(part["name"].lower())} subsubtitle = {quoted(info)}
  composer = {quoted(song.get("composer", ""))} poet = {quoted(song.get("performer", ""))} tagline = ##f }}

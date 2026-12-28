@@ -1,6 +1,6 @@
 ---
 name: bass-tab
-description: Makes a PDF with chords, the bass line in notation and EADG tablature, plus a MIDI of the bass, from the finished stems of a song (stem-split); also a drum part (PDF + MIDI), and a comparison with Guitar Pro tabs. Use when the user asks (usually in Polish) for a "tab / tabulatura basu", "nuty perkusji", "akordy", "nuty", "sheet music" or "lead sheet" of a song. For every new song ask FIRST whether to make a PDF at all; never create one by default when making a backing track.
+description: Makes a PDF with chords, the bass line in notation and EADG tablature, plus a MIDI of the bass, from the finished stems of a song (stem-split); also a drum part (PDF + MIDI), a score for all instruments (guitar, keys, vocals, …: PDF, Guitar Pro, MuseScore), and a comparison with Guitar Pro tabs. Use when the user asks (usually in Polish) for a "tab / tabulatura basu", "tab gitary", "partytura", "nuty perkusji", "akordy", "nuty", "sheet music" or "lead sheet" of a song. For every new song ask FIRST whether to make a PDF at all; never create one by default when making a backing track.
 ---
 
 # Chords, notes and a bass tab from a recording
@@ -46,13 +46,21 @@ tell which way, so all notes may be a semitone off. Ask which key the song is in
   With MuseScore installed it also makes a `.mscz` with the tablature: give the user that one for MuseScore (a `.gp5` opens there without the tab).
 - When the user has a Guitar Pro tab: `$M compare <work> <file.gp4>…`. It shows typical mistakes; `docs/parts.md` has the results so far.
   Before changing a rule, compare many songs and check the rule on songs it was not tuned on. Tabs also show the tuning and the bar lines.
-- No guitar tab: only about 28% of its notes come out right. For guitar give the chords (the root agrees with tabs in 81% of the places).
+- Guitar, keys, vocals, or "a score / partytura": see the next section. For guitar give the chords as well (the root agrees with tabs in 81% of the places).
+
+## All instruments (score)
+`$M score "<stems folder>" [work folder]` (about 2 min, CPU only): `<title> - <part>.pdf` for every instrument, one `- score.gp5` and `- score.mscz`.
+It does the steps above by itself and keeps a corrected `song.json`; to redo only the pages after a correction: `$M score write <work>`.
+- Run `$M instruments "<stems folder>"` first when the user wants piano, winds, strings or separate guitars (it needs the GPU and much memory; ask).
+- Look at the rendered pages and check `feel` (sixteenths or triplets) and the key; both can be set in `song.json`.
+- Give the parts as a draft and say which ones are weak. What was measured: `docs/scores.md`.
+- Judge a change with songs that the network has not seen. The numbers in the docs come from such songs.
 
 ## Pitfalls
 - pyin crashes in the main stem-split venv (code 139): use `notes-venv` (the command does).
 - LilyPond has no arm64 wheel: x86_64 runs under Rosetta (installed by `bass transcribe`).
 - In `.ly` a `% no.` comment swallows the rest of the line: `}` must be on a new line.
-- No triplets: the engraving does not draw them, they come out as sixteenths. Key of the PDF: `key` in song.json (default C minor). The key in plain words and the form are always printed under the title (the user's request, 2026-12-24); check both.
+- No triplets in `bass engrave` (`score` has them): it does not draw them, they come out as sixteenths. Key of the PDF: `key` in song.json (default C minor). The key in plain words and the form are always printed under the title (the user's request, 2026-12-24); check both.
   The notation is quantized to eighths/sixteenths; laid-back, triplet playing looks stiffer than it sounds.
 - "notes off the neck": the bass is tuned lower; set `tuning_midi` (`bass draft` proposes strings down to A0, also five of them; check them against the real tuning).
 - The wrong harmonic: basic-pitch often writes the third harmonic (19 semitones too high) or an octave of a distorted or plucked bass.

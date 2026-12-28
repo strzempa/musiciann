@@ -15,11 +15,17 @@ Bass and guitar have notes and tablature, keys have two staves. A bar equal to t
 It is a draft to correct by ear, not an edition.
 
 To correct it, change `song.json` in that folder (key, sections, chords, `tuning_midi` for the bass, `guitar_tuning_midi` for the guitar; strings from the lowest)
-and run `bin/musiciann score` again. What you wrote there stays.
+and run `bin/musiciann score` again. What you wrote there stays. More fields that you can add:
+
+| field | meaning |
+|---|---|
+| `"feel": "triplets"` or `"even"` | is a beat divided in three or in four? Otherwise the drums decide, for the whole song |
+| `"swing": true` or `false` | prints "swung sixteenths" under the title; the notes are written even |
 
 ## How it works
 
-1. `score hear` listens to every stem, sixteenth by sixteenth: attacks and sounding notes (Basic Pitch), the spectrum, how hard something is struck.
+0. The drums tell whether a beat is divided in four or in three. In triplets the places to listen at are the thirds of the beat.
+1. `score hear` listens to every stem, place by place: attacks and sounding notes (Basic Pitch), the spectrum, how hard something is struck.
    Bars where a stem has only what leaked from the others are marked as silent.
 2. `score guess` gives this to a small network (about 107 000 numbers, on the processor). It sees one part together with the rest of the band, the drums,
    the place in the bar and the average of similar bars. A second small network improves the hi-hat and the crash.
@@ -31,7 +37,8 @@ hold only weights and counts over many thousands of tabs, no songs.
 
 ## Limits
 
-- 4/4 only, sixteenths at the finest: triplets and shuffle come out as even sixteenths, except in the drums.
+- 4/4 only. A song has either sixteenths or eighth triplets, not both, except in the drum part.
+- When the metronome counts twice as slow as the published tab, the notes are twice as short as there. They sound the same.
 - No bends, slides, hammer-ons or palm mutes.
 - Two guitars that share a stem are written as one part.
 - An instrument that the splitting put on another stem is missing. In rock songs the keys are often on `07 Other` or with the guitar, so run `instruments` first.

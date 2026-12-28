@@ -17,6 +17,7 @@ Ready-made backing tracks often lack the song you want, the click, or the option
 | learn a bass line | PDF with notes, tablature and chords, plus MIDI | check the proposed chords and form |
 | read the drum part | PDF in drum notation, plus MIDI | check the cymbals and toms |
 | play the notes and correct them | Guitar Pro file (.gp5) with bass, chords and drums | open it in Guitar Pro, MuseScore or TuxGuitar |
+| have notes for the whole band | a PDF for every instrument and one Guitar Pro / MuseScore file with all of them | one command, then correct by ear |
 | have the tune on one page | lead sheet in a handwritten style (PDF, PNG, MIDI) | correct the automatic draft |
 
 It runs on your own computer: recordings are not uploaded anywhere. Only the programs and models are downloaded.
@@ -50,8 +51,8 @@ bin/musiciann
 
 It asks for a file (drag it from Finder into the window), asks a few questions and shows the progress. Enter takes the suggested answer, Ctrl+C stops.
 
-- **A recording:** splits it into tracks, and makes an Audacity project, a bass tab and a drum part if you want. The result goes to `songs/`.
-- **A folder with stems:** makes the project, tab or drum part from them.
+- **A recording:** splits it into tracks, and makes an Audacity project, a bass tab, a drum part and a score for all instruments if you want. The result goes to `songs/`.
+- **A folder with stems:** makes the project, tab, drum part or score from them.
 - **An Audacity project:** adds count-ins where you come in after silence, in a new version of the project.
 
 The sections below show the same steps as separate commands, with all their settings.
@@ -178,6 +179,18 @@ bin/musiciann guitar-pro work                          # work/<title>.gp5
 ```
 
 Bass with frets, chord names, sections and (after `drums transcribe`) drums, for Guitar Pro or the free MuseScore Studio and TuxGuitar.
+
+## Write a score for the whole band
+
+![A guitar part made by musiciann, from invented music](docs/images/score.png)
+
+```bash
+bin/musiciann score "My Song - stems"                  # about 2 minutes; the result is in "My Song - stems - notes"
+```
+
+A PDF for every instrument (tablature for bass and guitar, two staves for keys), and one Guitar Pro and MuseScore file with everybody in it.
+Run `bin/musiciann instruments "My Song - stems"` before, and the piano, the electric and acoustic guitar, winds and strings get parts of their own.
+How it works, how good it is and what it cannot do: [docs/scores.md](docs/scores.md).
 
 ## Write a lead sheet
 

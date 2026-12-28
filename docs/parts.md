@@ -24,6 +24,8 @@ play it, slow it down, loop a section, correct it. The mistakes are the same as 
 With MuseScore Studio installed there is also a `.mscz`; open that one there, because MuseScore shows a `.gp5` without the tablature.
 The tempo is the median of each section, so the file does not run exactly with the recording; use the MIDI files for that. 4/4 only.
 
+For all the instruments at once, with a PDF for each: [scores.md](scores.md).
+
 ## Comparing with a published tab
 
 ```bash
@@ -55,7 +57,7 @@ makes those two rows look a little better. The rules were tuned on some of these
 | crash | 23 | 32% | 69% | |
 | bass | 23 | 61% | | of the notes found, 86% have the right name and 65% also the right octave |
 | chords | 24 | | | the root is the main bass note of the tab in 81% of the places |
-| guitar | 28 | 28% | | not good enough for a tab, so there is no such command |
+| guitar | 28 | 28% | | these rules only; `musiciann score` does better, see [scores.md](scores.md) |
 | vocals | 2 | | | too few tabs with a vocal line to say anything |
 
 Bass notes that are missing are mostly fast repetitions of one pitch, written as one long note.
