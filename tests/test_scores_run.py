@@ -61,3 +61,12 @@ def test_the_tuning_from_the_song_file_is_used(work):
 def test_the_beats_come_first(tmp_path):
     with pytest.raises(SystemExit, match="bass grid"):
         run.beats_of(str(tmp_path))
+
+
+@pytest.mark.parametrize("count", [3, 4])
+def test_the_meter_comes_from_the_bar_labels(tmp_path, count):
+    beats = np.arange(0, 30, 0.5)
+    assert run.meter(str(tmp_path), beats) is None
+    starts = beats[::count]
+    (tmp_path / "Bars.txt").write_text("".join(f"{t:.6f}\t{t:.6f}\t{k}\n" for k, t in enumerate(starts, 1)))
+    assert run.meter(str(tmp_path), beats) == count

@@ -38,6 +38,20 @@ def beats_of(w):
     return beats[: (len(beats) - 1) // 4 * 4 + 1]
 
 
+def meter(folder, beats):
+    """Beats in a bar of the stems (the most common number), None without Bars.txt."""
+    from ..labels import bar_starts, read_labels
+    from ..layout import path
+
+    file = path(folder, "Bars.txt")
+    starts = bar_starts(read_labels(file)) if os.path.exists(file) else []
+    inside = [t for t in starts if beats[0] - 0.1 <= t <= beats[-1]]
+    if len(inside) < 3:
+        return None
+    many = np.round(np.diff(np.interp(inside, beats, np.arange(len(beats))))).astype(int)
+    return int(np.bincount(many).argmax())
+
+
 def main_hear(argv):
     """musiciann score hear <work folder>: what is heard in every stem → heard.npz"""
     from ..bass.pitch import cents
@@ -48,6 +62,8 @@ def main_hear(argv):
     w = argv[0]
     beats = beats_of(w)
     how = feel_of(w, beats)
+    if (count := meter(f"{w}/D", beats)) not in (None, 4):
+        print(f"!! the stems have {count} beats in a bar, but the score knows only 4/4: the notes are right, the bar lines are not")
     heard, power = listen(f"{w}/D", beats, cents(w), separate_files(f"{w}/D"), how=how)
     if not heard:
         raise SystemExit(f"!! nothing to hear in {w}/D")
