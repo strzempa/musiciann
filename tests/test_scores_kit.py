@@ -1,6 +1,6 @@
 import numpy as np
 
-from musiciann.scores.kit import NAMES, correct, inputs
+from musiciann.scores.kit import NAMES, correct, inputs, one_cymbal
 
 
 def test_only_hihat_and_crash_change():
@@ -20,3 +20,12 @@ def test_triplets_are_left_alone():
 def test_inputs_have_one_row_for_every_sixteenth():
     x = np.random.default_rng(0).random((40, 7, 6)).astype(np.float32)
     assert inputs(x).shape == (32, 80)
+
+
+def test_hihat_and_ride_are_not_struck_together():
+    both = {"hihat", "ride", "kick"}
+    ride = {(b, 0): both if b % 2 else {"ride"} for b in range(8)}
+    hihat = {(b, p): both if (b, p) == (0, 0) else {"hihat"} for b in range(8) for p in (0, 6)}
+    assert one_cymbal(ride)[(1, 0)] == {"ride", "kick"}
+    assert one_cymbal(hihat)[(0, 0)] == {"hihat", "kick"}
+    assert one_cymbal({}) == {}

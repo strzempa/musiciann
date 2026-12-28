@@ -16,6 +16,7 @@ NAMES = list(KIT)
 BETTER = ("hihat", "crash")
 SURE = 0.45
 SPREAD = 0.06
+RIDE_SHARE, AROUND = 0.6, 5  # where both are heard: the ride, when it has this share of the hi-hats in so many bars
 
 
 def heard(file, at):
@@ -86,4 +87,17 @@ def correct(score, probability):
             now.discard("hihat")  # one hand, one cymbal
         if now:
             out[(beat, position)] = out.get((beat, position), set()) | now
-    return {k: v for k, v in out.items() if v}
+    return one_cymbal({k: v for k, v in out.items() if v})
+
+
+def one_cymbal(score):
+    """Hi-hat and ride are never struck together in published tabs: the one that rules these bars stays."""
+    n = max((b for b, _ in score), default=0) // 4 + 1
+    count = {d: np.zeros(n) for d in ("hihat", "ride")}
+    for (beat, _), drums in score.items():
+        for d in count:
+            count[d][beat // 4] += d in drums
+    near = {d: np.convolve(np.pad(x, AROUND // 2), np.ones(AROUND), "valid") for d, x in count.items()}
+    ride = near["ride"] >= RIDE_SHARE * near["hihat"]
+    away = lambda k, v: {"hihat" if ride[k[0] // 4] else "ride"} if {"hihat", "ride"} <= v else set()
+    return {k: v - away(k, v) for k, v in score.items()}
