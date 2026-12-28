@@ -1,5 +1,6 @@
 """Reading a CLOSED .aup3 project without Audacity: the wave tracks and their audio. Nothing is ever written."""
 
+import os
 import sqlite3
 import struct
 from urllib.parse import quote
@@ -17,8 +18,22 @@ def connect(path):
     return sqlite3.connect(f"file:{quote(path)}?immutable=1", uri=True)  # leaves no -wal or -shm next to the project
 
 
-def parse_tracks(dictb, doc):
-    """[{attributes, "clips": [{attributes, "blocks": [{start, blockid}]}]}] for every channel of every wave track."""
+def closed(path):
+    """Connection to a project that can be copied safely: it exists, is closed and has nothing unsaved."""
+    if not os.path.exists(path):
+        raise SystemExit(f"!! no such file: {path}")
+    if os.path.exists(path + "-wal") and os.path.getsize(path + "-wal"):
+        raise SystemExit("!! the project is open or was not closed properly – open it in Audacity, save and close it")
+    con = connect(path)
+    if con.execute("select count(*) from autosave").fetchone()[0]:
+        con.close()
+        raise SystemExit("!! the project has unsaved changes – open it in Audacity, save and close it")
+    return con
+
+
+def parse_tracks(dictb, doc, labels=None):
+    """[{attributes, "clips": [{attributes, "blocks": [{start, blockid}]}]}] for every channel of every wave track.
+    The names of label tracks are added to the list `labels`."""
     ids, size = read_dict(dictb)
     out, element, i = [], None, 0
     while i < len(doc):
@@ -47,7 +62,9 @@ def parse_tracks(dictb, doc):
                 value = doc[i + 7 : i + ln].decode(ENCODING[size])
             else:
                 ln, value = 1 + FIXED[t], struct.unpack_from(VALUE[t], doc, i + 3)[0]
-            if element == "wavetrack":
+            if element == "labeltrack" and tag == "name" and labels is not None:
+                labels.append(value)
+            elif element == "wavetrack":
                 out[-1][tag] = value
             elif element == "waveclip":
                 out[-1]["clips"][-1][tag] = value
@@ -61,6 +78,13 @@ def parse_tracks(dictb, doc):
 
 def tracks(con):
     return parse_tracks(*con.execute("select dict, doc from project where id=1").fetchone())
+
+
+def label_tracks(con):
+    """Names of the label tracks."""
+    names = []
+    parse_tracks(*con.execute("select dict, doc from project where id=1").fetchone(), names)
+    return names
 
 
 def samples(con, block):

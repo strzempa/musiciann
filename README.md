@@ -90,6 +90,22 @@ bin/musiciann audacity build "My Song - stems" "My Song.aup3"
 
 Vocals, drums and the metronome play; the other instruments are there but muted. Choose differently with `--unmute "04 Bass"` or `--mute "01 Lead vocals"`.
 
+**More instruments** (optional). `05 Guitar`, `06 Keys` and `07 Other` too coarse? This adds piano, other keys, acoustic and electric guitar, winds and strings,
+as far as the song has them, in `instruments/`. It takes about 6 minutes per minute of music, so try the first 30 seconds before the whole song:
+
+```bash
+bin/musiciann instruments "My Song - stems" --seconds 30
+bin/musiciann instruments "My Song - stems"
+```
+
+Do it before building the project and the new tracks are there too, muted. To add them to a project you already have, quit Audacity and run:
+
+```bash
+bin/musiciann audacity instruments "My Song.aup3" "My Song - stems"
+```
+
+This makes `My Song v2.aup3` with the new tracks; your mutes, volumes and count-ins stay, and the original is not changed.
+
 **3. Name the sections on the clips** (optional). Close the project first:
 
 ```bash
@@ -274,6 +290,11 @@ The tests use synthetic sounds, so they need no models, Audacity or recordings. 
 
 Splitting uses [audio-separator](https://github.com/nomadkaraoke/python-audio-separator) with RoFormer, Demucs and DrumSep models; notes come from
 [basic-pitch](https://github.com/spotify/basic-pitch) and [librosa](https://librosa.org); Guitar Pro files are read by [PyGuitarPro](https://github.com/Perlence/PyGuitarPro); the notes are engraved by [LilyPond](https://lilypond.org).
+
+`musiciann instruments` downloads [DeFormer](https://github.com/facebookresearch/DeFormer) by Meta, whose code and models are licensed for **noncommercial use only** (CC BY-NC 4.0).
+None of it is part of this repo, and the other commands do not need it.
+Every run looks for the newest version: the latest commit of Meta's main or release branches that supports the Mac, and the latest models. A new version is used after it passes a short trial
+on your computer (about a minute); otherwise the last one that worked stays. `DEFORMER_UPDATE=0` switches this off.
 
 Recordings and transcriptions of real songs are under copyright: use music you are allowed to use, and keep it out of the repo.
 The folder `songs/` is a good place for your recordings and stems: git ignores it.

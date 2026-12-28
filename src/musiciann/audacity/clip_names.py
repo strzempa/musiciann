@@ -38,6 +38,18 @@ class Names:
         return name
 
 
+class Copied:
+    """Clip names taken from another track: [(start, name)]."""
+
+    labels = {}
+
+    def __init__(s, starts):
+        s.starts = starts
+
+    def clip(s, start):
+        return min(s.starts, key=lambda r: abs(r[0] - start))[1]
+
+
 def read_dict(b):
     """({number: element or attribute name}, character size)."""
     names, size, i = {}, 4, 0
@@ -58,8 +70,9 @@ def string_field(nid, text, size):
     return struct.pack("<BHi", STRING, nid, len(raw)) + raw
 
 
-def rename(dictb, doc, names):
-    """(new doc, {clip start: name}, number of clips, number of labels). Everything except the names stays byte for byte."""
+def rename(dictb, doc, names, only=None):
+    """(new doc, {clip start: name}, number of clips, number of labels). Everything except the names stays byte for byte.
+    only = names of the audio tracks to change, by default all."""
     ids, size = read_dict(dictb)
     out, i = bytearray(), 0
     element = track = None
@@ -84,12 +97,12 @@ def rename(dictb, doc, names):
             elif t == STRING:
                 ln = 7 + struct.unpack_from("<i", doc, i + 3)[0]
                 new = None
-                if element == "labeltrack" and tag == "name":
+                if element in ("labeltrack", "wavetrack") and tag == "name":
                     track = doc[i + 7 : i + ln].decode(ENCODING[size])
                 elif element == "label" and tag == "title" and track in SECTION_TRACKS:
                     new = names.labels.get(round(attrs.get("t", -1), 3))
                     n_labels += new is not None
-                elif element == "waveclip" and tag == "name":
+                elif element == "waveclip" and tag == "name" and (only is None or track in only):
                     if not {"offset", "trimLeft"} <= attrs.keys():
                         raise SystemExit("waveclip: name before offset/trimLeft – unknown layout")
                     start = attrs["offset"] + attrs["trimLeft"]
@@ -115,8 +128,16 @@ def is_open(path):
     return os.path.basename(path) in out
 
 
+def rename_clips(path, starts, tracks):
+    """Names the clips of some tracks only, after [(start, name)]."""
+    write_names(path, Copied(starts), only=tracks)
+
+
 def rename_project(path, parts_file, dry_run=False, keep_backup=False):
-    names = Names([l.rstrip("\n").split("\t") for l in open(parts_file, encoding="utf-8") if l.strip()])
+    write_names(path, Names([l.rstrip("\n").split("\t") for l in open(parts_file, encoding="utf-8") if l.strip()]), dry_run, keep_backup)
+
+
+def write_names(path, names, dry_run=False, keep_backup=False, only=None):
     if not dry_run and is_open(path):
         raise SystemExit("the project is open in Audacity – close it and run again")
     if not os.path.exists(path):
@@ -125,7 +146,7 @@ def rename_project(path, parts_file, dry_run=False, keep_backup=False):
     if con.execute("select count(*) from autosave").fetchone()[0]:
         raise SystemExit("the project has an unsaved autosave – open it in Audacity, save and close it")
     dictb, doc = con.execute("select dict, doc from project where id=1").fetchone()
-    new, clips, n_clips, n_labels = rename(dictb, doc, names)
+    new, clips, n_clips, n_labels = rename(dictb, doc, names, only)
     print(f"  clips named: {n_clips}, section descriptions: {n_labels}; form: " + " ".join(n for _, n in sorted(clips.items())))
     if dry_run:
         con.close()

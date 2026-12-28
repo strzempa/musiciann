@@ -105,7 +105,11 @@ class Folder:
     def audio(s):
         """Stems only: other files in the folder (e.g. a tab preview) are left alone."""
         pats = (
-            os.path.join(glob.escape(q), p) for q, p in ((s.d, "0*.flac"), (path(s.d, "drums"), "*.flac"), (path(s.d, "full"), "*.flac"))
+            os.path.join(glob.escape(q), p)
+            for q, p in [
+                (s.d, "0*.flac"),
+                *((q, "*.flac") for q in (path(s.d, "drums"), path(s.d, "full"), os.path.join(s.d, "instruments"))),
+            ]
         )
         return sorted(f for p in pats for f in glob.glob(p) if f != s.metronome)
 

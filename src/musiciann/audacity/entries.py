@@ -222,14 +222,8 @@ def insert(au, files):
 
 def read_project(path, until):
     """Clicks of the metronome (seconds). Refuses a project that cannot be copied safely."""
-    if not os.path.exists(path):
-        raise SystemExit(f"!! no such file: {path}")
-    if os.path.exists(path + "-wal") and os.path.getsize(path + "-wal"):
-        raise SystemExit("!! the project is open or was not closed properly – open it in Audacity, save and close it")
-    con = read.connect(path)
+    con = read.closed(path)
     try:
-        if con.execute("select count(*) from autosave").fetchone()[0]:
-            raise SystemExit("!! the project has unsaved changes – open it in Audacity, save and close it")
         tracks = read.tracks(con)
         there = [t["name"] for t in tracks if t["name"] in NAMES]
         if there:

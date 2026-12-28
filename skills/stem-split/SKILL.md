@@ -57,6 +57,24 @@ sum = drums, residual about −32 dB). Model: `MDX23C-DrumSep-aufr33-jarredou.ck
 Cymbals are naturally 30–40 dB below the kick in RMS: not a mistake. Seen on Sunday: Toms came out louder than the snare, because the model
 gives part of the snare/kick to the toms. When remixing, listen to toms and snare together.
 
+### More instruments (DeFormer by Meta, added 2026-12-27)
+```bash
+~/musiciann/bin/musiciann instruments "<stems folder>" [--seconds 30] [--model m]   # → instruments/Piano.flac, Winds.flac, …
+```
+- Input: `full/Vocals (full)` + `full/Backing (full)` = the original mix with the folder's loudness and count-in, so the files line up with an existing project.
+- Only when the user wants it (e.g. winds or strings apart, acoustic apart from electric guitar). Drums, bass and vocals stay ours. Try `--seconds 30` first.
+- Speed on an M4 Pro: `s` 18 s per 4 s window (30 min per 5-minute song), `m` 50 s. Run it in the background. The limit is the GPU, not the settings:
+  other normalization and rotation code gave no gain.
+- **Never run DeFormer without `MPSLowMemorySeparator` and a memory limit.** On 2026-12-27 release 1.0.0 with the plain `Separator` on MPS most likely froze the Mac
+  (it had to be switched off with the button). The plain path takes over 16 GB for one window on the CPU; ours takes 5–7 GB.
+- Existing project: `$M audacity instruments "<project>.aup3" "<stems folder>" [--out <file>]` → the next version with the new tracks, muted, after the other audio
+  tracks; cuts, colors and letters are copied from its first track. Prefer this to a rebuild: it keeps the user's mutes, volumes and count-ins. About 20 s; Audacity must not be running.
+- **Always the newest DeFormer** (the user's request, 2026-12-28): `stems/deformer_version.py` looks for it on every run. Meta has no tags or releases and both branches say 1.0.0;
+  `main` was older than `v1.0.1-release-…` and had no Mac support, so the rule is: the latest commit of `main`, `v*` branches or tags that has `MPSLowMemorySeparator`.
+  A new code + model pair must pass a trial (`try_out`), else the last working one stays; state in `~/.cache/stem-split/deformer/versions.json`.
+  For a long queue set `DEFORMER_UPDATE=0`, so that all songs get the same version. New file names of models (other than `deformer_s/m.pt`) are not found by themselves.
+- Noncommercial licence (CC BY-NC 4.0): never copy its code or models into the repo.
+
 ### Metronome
 ```bash
 $M metronome "03 Drums.wav" "08 Metronome.wav" --kick "drums/03a Kick.wav" \

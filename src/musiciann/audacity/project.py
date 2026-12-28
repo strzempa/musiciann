@@ -20,7 +20,8 @@ def stem_files(d):
     for pat in ORDER:
         base = os.path.join(glob.escape(path(d, "drums") if pat == "03? *" else d), pat)
         out += sorted(glob.glob(base + ".flac") or glob.glob(base + ".wav"))
-    return out
+    more = sorted(glob.glob(os.path.join(glob.escape(d), "instruments", "*.flac"))) if out else []  # from `musiciann instruments`
+    return out + more
 
 
 def track_name(file):
@@ -28,7 +29,8 @@ def track_name(file):
 
 
 def muted(names, mute=(), unmute=()):
-    """By default vocals (01, 02), drums and the metronome play. With separate drums 03a–03f those play and the whole "03 Drums" is muted."""
+    """By default vocals (01, 02), drums and the metronome play. With separate drums 03a–03f those play and the whole "03 Drums" is muted.
+    Tracks from instruments/ are muted as well: they repeat what the other stems hold."""
     unknown = (set(mute) | set(unmute)) - set(names)
     if unknown:
         raise SystemExit(f"!! no such tracks: {sorted(unknown)} (there are: {names})")
