@@ -134,7 +134,8 @@ def test_the_guitar_is_tuned_like_the_bass():
     low = heard([[38, 45, 50], [41, 48, 53], [43, 50, 55]])
     assert guitar_tuning(*low, bass=[26, 31, 36, 41]) == [38, 43, 48, 53, 57, 62]
     assert guitar_tuning(*low, bass=[26, 33, 38, 43]) == [38, 45, 50, 55, 59, 64]
-    assert guitar_tuning(*low, bass=[28, 33, 38, 43]) == [38, 45, 50, 55, 59, 64]  # the bass does not go as low: no hint
+    assert guitar_tuning(*low, bass=[28, 33, 38, 43]) == [40, 45, 50, 55, 59, 64]  # what is lower than the bass is a leak from it
+    assert guitar_tuning(*low, bass=[23, 28, 33, 38, 43]) == [38, 45, 50, 55, 59, 64]
 
 
 def played(pitches, tuning):

@@ -69,13 +69,15 @@ def guitar_tuning(attack, struck, bass=None):
     """The tuning of a guitar from its lowest notes: E A D G B E, half a step lower, or with an even lower string ("drop").
     Right notes on 24 songs with tabs: 0.50 this way, 0.47 with E A D G B E for all. Below E flat a drop tuning is only the more common
     guess: in the tab archive it is twice as common as all the strings lower. bass = the strings of the bass: when it goes just as low,
-    the guitar is tuned the same way (99% of 8500 tabs)."""
+    the guitar is tuned the same way (99% of 8500 tabs), and lower notes of the guitar than that are leaks from the bass."""
     standard = STRINGS["guitar"]
     notes = np.where(attack > LOW_SURE, attack, 0) * struck[:, None]
     count = max(1, (struck > SURE).sum())
-    low = next((p for p in range(LOWEST_GUITAR, standard[0]) if notes[:, p - FIRST].sum() >= LOW_SHARE * count), standard[0])
+    four = bass and len(bass) == 4
+    lowest = min(max(LOWEST_GUITAR, bass[0] + 12), standard[0]) if four else LOWEST_GUITAR
+    low = next((p for p in range(lowest, standard[0]) if notes[:, p - FIRST].sum() >= LOW_SHARE * count), standard[0])
     down = standard[0] - low
-    drop = bass[1] - bass[0] == 7 if bass and len(bass) == 4 and bass[0] == low - 12 else down > 1
+    drop = bass[1] - bass[0] == 7 if four and bass[0] == low - 12 else down > 1
     return [low] + [p - (down - 2 if drop else down) for p in standard[1:]]
 
 

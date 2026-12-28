@@ -11,6 +11,7 @@ from pathlib import Path
 import numpy as np
 
 from ..bass.draft import names
+from ..bass.score import EADG
 from .feel import TRIPLETS
 
 WEIGHTS = Path(__file__).with_name("net.npz")
@@ -164,7 +165,7 @@ def parts_of(w, song, voice=None):
             struck[3::4] = 0.001  # no such place in a triplet beat
         tuning = song.get("tuning_midi") if part == "bass" else song.get("guitar_tuning_midi") if part == "guitar" else None
         if part == "guitar" and not tuning:
-            tuning = guitar_tuning(attack, struck, song.get("tuning_midi"))
+            tuning = guitar_tuning(attack, struck, song.get("tuning_midi", EADG if voice is not None else None))
         notes = arrange(attack, sound, struck, part, habits, tuning, plays=plays_in(w, name, part))
         bars = len({n["t"] // 16 for n in notes})
         if bars < max(1, LEAST_BARS * len(struck) / 16):
