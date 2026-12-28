@@ -7,6 +7,7 @@ import numpy as np
 
 from .decode import FIRST, STEPS, logit, neck, rhythm
 
+LOWEST_GUITAR, LOW_SHARE, LOW_SURE = 33, 0.03, 0.25  # a string lower than E is there when this share of the notes is on it
 VOICE = 2.0  # how much a pitch heard by the detector for one voice counts, in logits
 SAME = 0.88  # bars whose notes agree at least this much are written the same
 STRINGS = {
@@ -62,6 +63,18 @@ def threshold(struck):
     The network is less sure in some recordings than in others; a fixed 50% left whole parts almost empty."""
     n = int(round(MORE * struck.sum()))
     return float(np.clip(np.sort(struck)[::-1][min(n, len(struck) - 1)], LEAST, SURE))
+
+
+def guitar_tuning(attack, struck):
+    """The tuning of a guitar from its lowest notes: E A D G B E, half a step lower, or with an even lower string ("drop").
+    Right notes on 24 songs with tabs: 0.50 this way, 0.47 with E A D G B E for all. Below E flat a drop tuning is only the more common
+    guess: in the tab archive it is twice as common as all the strings lower."""
+    standard = STRINGS["guitar"]
+    notes = np.where(attack > LOW_SURE, attack, 0) * struck[:, None]
+    count = max(1, (struck > SURE).sum())
+    low = next((p for p in range(LOWEST_GUITAR, standard[0]) if notes[:, p - FIRST].sum() >= LOW_SHARE * count), standard[0])
+    down = standard[0] - low
+    return [low] + [p - (down if down < 2 else down - 2) for p in standard[1:]]
 
 
 def lengths(where, notes, sound, end):

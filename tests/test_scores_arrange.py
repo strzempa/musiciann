@@ -1,7 +1,7 @@
 import numpy as np
 
 from musiciann.scores import arrange as A
-from musiciann.scores.arrange import agree
+from musiciann.scores.arrange import agree, guitar_tuning
 from musiciann.scores.decode import Habits
 from musiciann.scores.listen import LOUDEST, one_voice, playing, slots
 
@@ -105,3 +105,26 @@ def test_one_voice_on_the_slots():
     assert np.allclose(voice[:4, 33 - 21], 1, atol=0.05) and voice[4:].sum() < 0.05
     sharp = one_voice(t, f * 2 ** (40 / 1200), 40.0, np.array([0.0, 1.0, 2.0]))
     assert np.allclose(sharp, voice, atol=0.05)
+
+
+def heard(notes):
+    """Bars of eighths with these chords, one after another."""
+    attack, struck = np.full((128, 88), 0.01), np.full(128, 0.02)
+    for k, t in enumerate(range(0, 128, 2)):
+        struck[t] = 0.9
+        for p in notes[k % len(notes)]:
+            attack[t, p - 21] = 0.9
+    return attack, struck
+
+
+def test_the_tuning_of_the_guitar():
+    assert guitar_tuning(*heard([[40, 47, 52], [43, 50, 55]])) == [40, 45, 50, 55, 59, 64]
+    assert guitar_tuning(*heard([[39, 46, 51], [42, 49, 54]])) == [39, 44, 49, 54, 58, 63]
+    fifths = [[38, 45, 50], [41, 48, 53], [43, 50, 55]]  # one finger over three strings, when only the lowest string is lower
+    assert guitar_tuning(*heard(fifths)) == [38, 45, 50, 55, 59, 64]
+
+
+def test_a_few_low_notes_are_leaks_from_the_bass():
+    attack, struck = heard([[45, 52], [48, 55]])
+    attack[0, 33 - 21] = 0.9
+    assert guitar_tuning(attack, struck)[0] == 40

@@ -75,3 +75,9 @@ def test_spelling_follows_the_key():
     assert bar_text(bar, sharps("g \\minor")) == "<fis, bes,>1"
     assert bar_text(bar, sharps("des \\major")) == "<ges, bes,>1"
     assert bar_text(bar, sharps("e \\minor")) == "<fis, ais,>1"
+
+
+def test_an_unusual_tuning_is_printed():
+    low = dict(part="guitar", name="Guitar", notes=[dict(t=0, d=4, p=[38], at=[[0, 0]])], tuning=[38, 45, 50, 55, 59, 64])
+    assert "tuning: D – A – D – G – B – E" in lilypond(low, SONG, BEATS)
+    assert "tuning:" not in lilypond(low | dict(tuning=None), SONG, BEATS)

@@ -7,7 +7,7 @@ import subprocess
 from itertools import groupby
 
 from ..bass.draft import read_key
-from ..bass.engrave import DURATION, chord_markup, expand_harmony, has_sharps, line_breaks, pitch, tuning_line
+from ..bass.engrave import DURATION, chord_markup, expand_harmony, has_sharps, line_breaks, note_name, pitch
 from ..env import LILYPOND
 from ..theory import key_words
 from .feel import EVEN
@@ -187,8 +187,8 @@ def lilypond(part, song, beats):
     lines = "\n".join(("\\break " if m in breaks else "") + f"s1*{joined.get(m, 1)}" for m in range(1, n_bars + 1) if m not in inside)
     defined, staves = staves_of(part, song, bars, whole, starts, breaks, sharp)
     info = f"key: {key_words(key)}" + ("   swung sixteenths" if song.get("swing") else "")
-    if kind == "bass" and tuning_line(song):
-        info += "   tuning: " + tuning_line(song)[0][1]
+    if count and list(part.get("tuning") or TRACKS[kind][2]) != TRACKS[kind][2]:
+        info += "   tuning: " + " – ".join(note_name(p)[:-1] for p in part["tuning"])
     return f"""\\version "2.24.0"
 #(set-global-staff-size 17)
 {defined}

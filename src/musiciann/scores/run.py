@@ -147,7 +147,7 @@ def bass_voice(w, beats, how):
 
 def parts_of(w, song, voice=None):
     """The parts worth writing, ready for `write.build`. voice = `bass_voice`"""
-    from .arrange import agree, arrange
+    from .arrange import agree, arrange, guitar_tuning
     from .decode import Habits
 
     habits, out, left = Habits(), [], []
@@ -158,6 +158,8 @@ def parts_of(w, song, voice=None):
         if triplets:
             struck[3::4] = 0.001  # no such place in a triplet beat
         tuning = song.get("tuning_midi") if part == "bass" else song.get("guitar_tuning_midi") if part == "guitar" else None
+        if part == "guitar" and not tuning:
+            tuning = guitar_tuning(attack, struck)
         notes = arrange(attack, sound, struck, part, habits, tuning, plays=plays_in(w, name, part))
         bars = len({n["t"] // 16 for n in notes})
         if bars < max(1, LEAST_BARS * len(struck) / 16):
