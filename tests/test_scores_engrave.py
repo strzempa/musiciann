@@ -96,3 +96,9 @@ def test_the_clef_with_the_fewest_ledger_lines():
     assert clef("other", at(46, 50, 55)) == "bass"
     assert clef("other", at(70, 74, 60)) == clef("other", []) == "treble"
     assert clef("guitar", at(40)) == "treble_8"
+
+
+def test_the_weaker_parts_are_called_a_sketch():
+    page = lambda kind: lilypond(dict(part=kind, name="Part", notes=riff([0], 60)), SONG, BEATS)
+    assert "rough sketch" in page("vocals") and "rough sketch" in page("keys")
+    assert "rough sketch" not in page("bass") + page("guitar")

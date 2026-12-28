@@ -18,6 +18,7 @@ HAND = 12  # semitones that one hand reaches comfortably
 SPLITS = range(50, 70)
 CLEF = {"bass": "bass_8", "guitar": "treble_8"}
 CLEFS = {"vocals": {"treble": (64, 77), "treble_8": (52, 65)}, "other": {"treble": (64, 77), "bass": (43, 57)}}  # lowest, highest line
+ROUGH = ("keys", "vocals", "other")  # parts where only every third note or so is right: the page says so
 LENGTH = DURATION | {4: "8", 8: "4"}  # thirds of a beat are written inside a triplet
 CHORD_LENGTH = {1: "4", 2: "2", 3: "2.", 4: "1"}
 
@@ -196,6 +197,8 @@ def lilypond(part, song, beats):
     info = f"key: {key_words(key)}" + ("   swung sixteenths" if song.get("swing") else "")
     if count and list(part.get("tuning") or TRACKS[kind][2]) != TRACKS[kind][2]:
         info += "   tuning: " + " – ".join(note_name(p)[:-1] for p in part["tuning"])
+    if kind in ROUGH:
+        info += "   rough sketch"
     form = song.get("form") or next((text for name, text in form_lines(song.get("sections", []), n_bars) if name == "Form:"), "")
     under = f"\\markup \\center-column {{ {quoted(info)} {quoted('form: ' + form) if form else ''} }}"
     return f"""\\version "2.24.0"

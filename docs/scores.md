@@ -59,6 +59,7 @@ With so few songs a new one can come out quite different.
 - **Keys:** no better than before in the few songs with a keyboard tab (3 songs, 19 to 38% right notes). In one song the piano from `musiciann instruments`
   gave 38% instead of 26% from the common stem.
 - **Winds, strings, other:** hardly any tabs to compare with, and the results there were poor. Take these parts as a hint.
+- Keys, vocals and these instruments have "rough sketch" under the title. How sure the networks are does not tell how good a single song came out.
 - **Drums** (23 songs, F1): the hi-hat went from 62% to 67% and the crash from 45% to 53%. Kick 81%, snare 85%, toms 48% and ride 56% are as before.
 
 The networks in the repo were trained once more, on all songs, so these songs now come out better than a new one will.
