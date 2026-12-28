@@ -20,6 +20,8 @@ SEPARATE = {
     "Other keys": ("keys", 4),
     "Winds": ("other", 61),
     "Strings": ("other", 48),
+    "Pitched percussion": ("other", 11),
+    "Sitar": ("guitar", 104),
 }
 ORDER = ("vocals", "guitar", "keys", "other", "bass")
 NAMES = {"vocals": "Vocals", "guitar": "Guitar", "keys": "Keys", "other": "Other", "bass": "Bass"}
