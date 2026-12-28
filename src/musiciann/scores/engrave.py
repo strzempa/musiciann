@@ -163,14 +163,19 @@ def lilypond(part, song, beats):
 """
 
 
-def engrave(part, song, beats, folder):
-    """Writes "<title> - <part>.pdf"; returns (file or None, what LilyPond complained about)."""
-    name = f"{song.get('title', 'song')} - {part['name'].lower()}".replace("/", "-")
+def draw(text, name, folder):
+    """LilyPond text → "<name>.pdf" in the folder; returns (file or None, what LilyPond complained about)."""
     ly = os.path.join(folder, "ly")
     os.makedirs(ly, exist_ok=True)
     with open(f"{ly}/{name}.ly", "w", encoding="utf-8") as f:
-        f.write(lilypond(part, song, beats))
+        f.write(text)
     r = subprocess.run([str(LILYPOND), "-o", os.path.join("..", name), f"{name}.ly"], capture_output=True, text=True, cwd=ly)
     bad = [x for x in r.stderr.splitlines() if "error" in x.lower() or "warning" in x.lower()]
     file = os.path.join(folder, f"{name}.pdf")
     return (file if r.returncode == 0 and os.path.exists(file) else None), bad
+
+
+def engrave(part, song, beats, folder):
+    """Writes "<title> - <part>.pdf"."""
+    name = f"{song.get('title', 'song')} - {part['name'].lower()}".replace("/", "-")
+    return draw(lilypond(part, song, beats), name, folder)

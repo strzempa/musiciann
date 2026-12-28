@@ -39,3 +39,5 @@ dist/
 /skills/*/local.md
 # pictures for the README, made from invented music
 !/docs/images/*.png
+# weights and counts of `musiciann score`: no songs in them
+!/src/musiciann/scores/*.npz

@@ -127,12 +127,40 @@ def predict(net, x, g):
     return notes[0], notes[1], torch.cat(struck).sigmoid().numpy()
 
 
-def load(file):
-    net = Net()
-    net.load_state_dict({k: torch.from_numpy(v.astype(np.float32)) for k, v in np.load(file).items()})
+class KitNet(nn.Module):
+    """The six drums on every sixteenth, from `kit.inputs`."""
+
+    def __init__(s, w=64):
+        super().__init__()
+        s.i = nn.Conv1d(80, w, 1)
+        s.c = nn.ModuleList([nn.Conv1d(w, w, 3, padding=d, dilation=d) for d in (1, 2, 4, 16)])
+        s.n = nn.ModuleList([nn.GroupNorm(4, w) for _ in range(4)])
+        s.d, s.o = nn.Dropout(0.25), nn.Conv1d(w, 6, 1)
+
+    def forward(s, x):
+        y = s.i(s.d(x.transpose(1, 2)))
+        for c, n in zip(s.c, s.n):
+            y = y + s.d(F.gelu(c(n(y))))
+        return s.o(y).transpose(1, 2)
+
+
+@torch.no_grad()
+def predict_kit(nets, x):
+    """Probability of every drum [slots, 6], the average of the networks."""
+    return np.mean([net(torch.from_numpy(x)[None])[0].sigmoid().numpy() for net in nets], 0)
+
+
+def load(file, kind=Net, prefix=""):
+    net = kind()
+    weights = np.load(file)
+    names = [k for k in weights.files if k.startswith(prefix)]
+    net.load_state_dict({k.removeprefix(prefix): torch.from_numpy(weights[k].astype(np.float32)) for k in names})
     return net.eval()
 
 
-def save(net, file):
-    """Half precision is enough and takes half of the space."""
-    np.savez_compressed(file, **{k: v.cpu().numpy().astype(np.float16) for k, v in net.state_dict().items()})
+def save(file, **nets):
+    """Half precision is enough and takes half of the space. One network, or several under their names."""
+    name = lambda n, k: k if len(nets) == 1 else f"{n}.{k}"
+    np.savez_compressed(
+        file, **{name(n, k): v.cpu().numpy().astype(np.float16) for n, net in nets.items() for k, v in net.state_dict().items()}
+    )

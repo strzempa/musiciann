@@ -9,6 +9,7 @@ from pathlib import Path
 import numpy as np
 
 WEIGHTS = Path(__file__).with_name("net.npz")
+KIT_WEIGHTS = Path(__file__).with_name("kit.npz")  # two networks, "a." and "b."
 # file in instruments/ (made by `musiciann instruments`) → (which part of the network, track name, MIDI program)
 SEPARATE = {
     "Electric guitar": ("guitar", 27),
@@ -38,6 +39,7 @@ def beats_of(w):
 def main_hear(argv):
     """musiciann score hear <work folder>: what is heard in every stem → heard.npz"""
     from ..bass.pitch import cents
+    from .kit import hear_kit
     from .listen import listen, playing
 
     w = argv[0]
@@ -47,6 +49,9 @@ def main_hear(argv):
     everything = np.sum([p for k, p in power.items() if k not in SEPARATE], 0)
     plays = {f"{k}|plays": playing(power[k], everything) for k in heard}
     np.savez_compressed(f"{w}/heard.npz", **{f"{k}|{i}": x for k, v in heard.items() for i, x in enumerate(v)}, **plays)
+    kit = hear_kit(f"{w}/D", beats_of(w))
+    if kit is not None:
+        np.save(f"{w}/kit.npy", kit)
     print("heard:", ", ".join(heard))
 
 
@@ -72,7 +77,8 @@ def main_guess(argv):
     """musiciann score guess <work folder>: heard.npz → the probability of every note, guess.npz"""
     import torch
 
-    from .net import drum_slots, inputs, load, predict
+    from .kit import inputs as kit_inputs
+    from .net import KitNet, drum_slots, inputs, load, predict, predict_kit
 
     w = argv[0]
     torch.set_num_threads(4)
@@ -86,6 +92,9 @@ def main_guess(argv):
         for i, x in enumerate(predict(net, *inputs(now, part, drums))):
             out[f"{name}|{part}|{i}"] = x.astype(np.float16)
     np.savez_compressed(f"{w}/guess.npz", **out)
+    if os.path.exists(f"{w}/kit.npy"):
+        nets = [load(KIT_WEIGHTS, KitNet, prefix) for prefix in ("a.", "b.")]
+        np.save(f"{w}/kit guess.npy", predict_kit(nets, kit_inputs(np.load(f"{w}/kit.npy"))))
     print("guessed:", ", ".join(dict.fromkeys(k.split("|")[0] for k in out)))
 
 
@@ -123,16 +132,19 @@ def main_write(argv):
     """musiciann score write <work folder>: guess.npz + song.json + drums.pkl → the score (.gp5, .mscz) and a PDF for every part"""
     import guitarpro as gp
 
-    from ..parts.drums import quantize
+    from ..parts.drums import lilypond, quantize, sections
     from ..tabs.write import musescore
-    from .engrave import engrave
+    from .engrave import draw, engrave
+    from .kit import correct
     from .write import build
 
     w = argv[0]
     beats = beats_of(w)
     song = json.load(open(f"{w}/song.json", encoding="utf-8"))
     parts, left = parts_of(w, song)
-    drums = quantize(pickle.load(open(f"{w}/drums.pkl", "rb")), beats)[0] if os.path.exists(f"{w}/drums.pkl") else None
+    drums, grids = quantize(pickle.load(open(f"{w}/drums.pkl", "rb")), beats) if os.path.exists(f"{w}/drums.pkl") else (None, {})
+    if drums and os.path.exists(f"{w}/kit guess.npy"):
+        drums = correct(drums, np.load(f"{w}/kit guess.npy"))
     if not parts and not drums:
         raise SystemExit("!! no notes in any part")
     tab = build(parts, song, beats, drums)
@@ -149,4 +161,9 @@ def main_write(argv):
             failed += done is None
             for x in bad[:3]:
                 print("   ", x)
+    if drums:
+        text = lilypond(drums, grids, beats, song.get("title", ""), song.get("performer", ""), sections(w, beats))
+        done, bad = draw(text, f"{song.get('title', 'song')} - drums".replace("/", "-"), w)
+        print(done or "!! no PDF for the drums")
+        failed += done is None
     return int(failed > 0)
