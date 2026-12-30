@@ -159,7 +159,7 @@ def plan(monkeypatch, tmp_path):
 
 def test_recording_to_stems_and_tab(plan, answers, tmp_path):
     (tmp_path / "Band - Song.mp3").touch()
-    answers(str(tmp_path / "Band - Song.mp3"), "", "2", "", "2", "2", "y")
+    answers(str(tmp_path / "Band - Song.mp3"), "", "2", "", "", "2", "2", "y")
     assert wizard.main() == 0
     first = plan["steps"][0]
     assert plan["folder"] == tmp_path / "songs/Band - Song"
@@ -169,7 +169,7 @@ def test_recording_to_stems_and_tab(plan, answers, tmp_path):
 
 def test_no_written_notes_in_a_waltz(plan, answers, tmp_path):
     (tmp_path / "Waltz.mp3").touch()
-    answers("", "1", "3", "", "2 3", "y")
+    answers("", "1", "", "3", "", "2 3", "y")
     assert wizard.main([str(tmp_path / "Waltz.mp3")]) == 0
     assert [s.group for s in plan["steps"]] == ["stems"] and plan["steps"][0].env["BEATS_PER_BAR"] == "3"
 
@@ -181,9 +181,27 @@ def test_existing_stems_are_used_or_left_alone(plan, answers, tmp_path):
     answers("", "1", "y", "3", "y")
     wizard.main([str(tmp_path / "S.mp3")])
     assert plan["folder"].name == "S" and "stems" not in [s.group for s in plan["steps"]]
-    answers("", "1", "n", "", "", "", "0", "y")
+    answers("", "1", "n", "", "", "", "", "0", "y")
     wizard.main([str(tmp_path / "S.mp3")])
     assert plan["folder"].name == "S 2" and [s.group for s in plan["steps"]] == ["stems"]
+
+
+def test_stem_fission_only_when_wanted(plan, answers, tmp_path, monkeypatch, capsys):
+    monkeypatch.setattr(wizard, "FISSION_HOME", tmp_path)
+    (tmp_path / "S.mp3").touch()
+    for answer, there in (("", False), ("y", True)):
+        answers("", "1", answer, "", "", "0", "y")
+        wizard.main([str(tmp_path / "S.mp3")])
+        step = plan["steps"][0]
+        assert (step.env.get("FISSION") == "1") is there
+        assert ("Bass and drums, Stem Fission" in [n for n, _ in step.stages]) is there
+    monkeypatch.setattr(builtins, "input", lambda q: print(q) or "n")
+    wizard.ask_fission(300)
+    assert "1.8 GB download" in capsys.readouterr().out
+    (tmp_path / "weights").mkdir()
+    (tmp_path / "weights/stem-fission-v1-Small-encoder-1.pt").touch()
+    wizard.ask_fission(300)
+    assert "download" not in capsys.readouterr().out
 
 
 def test_steps_are_real_commands(tmp_path):

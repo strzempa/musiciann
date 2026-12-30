@@ -17,6 +17,8 @@ import threading
 import time
 from pathlib import Path
 
+from .env import FISSION_HOME
+
 ROOT = Path(__file__).resolve().parents[2]
 MUSICIANN = [sys.executable, str(ROOT / "bin/musiciann")]
 AUDIO = (".mp3", ".wav", ".flac", ".m4a", ".aac", ".opus", ".ogg", ".aif", ".aiff", ".wma", ".mp4", ".webm")
@@ -26,7 +28,8 @@ STAGES = {
     "Creating a venv": ("Installing, only the first time", 0),
     "Converting": ("Preparing the recording", 0.5),
     "[1/3]": ("Vocals and the band", 100),
-    "[2/3]": ("Drums, bass, guitar, keys", 22),
+    "Bass and drums": ("Bass and drums, Stem Fission", 65),
+    "[2/3]": ("The other instruments", 22),
     "[3/3]": ("Lead and backing vocals", 85),
     "Writing (+12": ("Saving the tracks", 2),
     "Separating the drums": ("Kick, snare, toms, cymbals", 26),
@@ -342,7 +345,7 @@ def wait_for_audacity():
 
 
 # ---------- what to do with each kind of file ----------
-def stem_step(source, folder, seconds, quality, beats, count_in):
+def stem_step(source, folder, seconds, quality, beats, count_in, fission=False):
     env = {"BEATS_PER_BAR": str(beats), "COUNT_IN": str(count_in)}
     skip = {"Creating a venv"}
     if quality == 2:
@@ -351,6 +354,10 @@ def stem_step(source, folder, seconds, quality, beats, count_in):
     elif quality == 3:
         env |= {"SHIFTS": "0", "CLIP": str(TRIAL)}
         seconds = min(seconds, TRIAL)
+    if fission:
+        env["FISSION"] = "1"
+    else:
+        skip.add("Bass and drums")
     if not count_in:
         skip.add("Count-in")
     stages = [(name, 5 + work * seconds / 60) for key, (name, work) in STAGES.items() if key not in skip]
@@ -436,6 +443,13 @@ def report(folder, steps, results):
     return int(bool(failed))
 
 
+def ask_fission(seconds):
+    extra = STAGES["Bass and drums"][1] * seconds / 60
+    download = "" if glob.glob(str(FISSION_HOME / "weights/*Small-encoder*.pt")) else ", and a 1.8 GB download the first time"
+    print("\nStem Fission is a second model. It keeps the bass steady in dense songs and finds the toms better.")
+    return yes(f"Use it too? It adds {about(extra)}{download}", default=False)
+
+
 def from_audio(source):
     seconds = duration(source)
     if not seconds:
@@ -459,14 +473,15 @@ def from_audio(source):
         split = not yes("Use them, without splitting again?")
         while split and has_stems(folder):
             folder = folder.with_name(ask("Another folder name", f"{folder.name} 2", check_name))
-    beats, count_in = 4, 1
+    beats, count_in, fission = 4, 1, False
     if split:
+        fission = ask_fission(min(seconds, TRIAL) if quality == 3 else seconds)
         beats = ask("\nBeats per bar", 4, number(2, 12))
         count_in = ask("Bars of count-in before the song", 1, number(0, 4))
     wanted = ask_extras(beats)
     steps, results = extra_steps(folder, name, wanted, min(seconds, TRIAL) if quality == 3 else seconds)
     if split:
-        steps.insert(0, stem_step(source, folder, seconds, quality, beats, count_in))
+        steps.insert(0, stem_step(source, folder, seconds, quality, beats, count_in, fission))
         results.insert(0, ("stems", folder))
     if not steps:
         print("Nothing to do.")

@@ -5,7 +5,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-from .env import LILYPOND, NOTES_PY, STEM_PY
+from .env import FISSION_PY, LILYPOND, NOTES_PY, STEM_PY
 
 SRC = Path(__file__).resolve().parent.parent
 SH = Path(__file__).resolve().parent / "sh"
@@ -78,13 +78,16 @@ HIDDEN = {
     "score guess": ("stem", "scores.run:main_guess", ""),
     "score write": ("notes", "scores.run:main_write", ""),
     "separate-instruments": ("stem", "stems.instruments:main", ""),
+    "fission split": ("fission", "stems.fission:main_split", ""),
+    "fission blend": ("stem", "stems.fission:main_blend", ""),
+    "fission leftover": ("stem", "stems.fission:main_leftover", ""),
     "bass onsets": ("notes", "bass.pitch:main_onsets", ""),
     "bass pitch": ("notes", "bass.pitch:main_pitch", ""),
     "bass tuning": ("notes", "bass.pitch:main_tuning", ""),
     "bass clean": ("notes", "bass.pitch:main_clean", ""),
     "sheet levels": ("notes", "leadsheet.beats:main_levels", ""),
 }
-PYTHON = {"stem": STEM_PY, "notes": NOTES_PY}
+PYTHON = {"stem": STEM_PY, "notes": NOTES_PY, "fission": FISSION_PY}
 
 
 def usage():

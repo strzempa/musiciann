@@ -136,7 +136,12 @@ Put settings before the command, e.g. `BEATS_PER_BAR=3 bin/musiciann stems waltz
 | `SKIP_KARAOKE=1` | keep lead and backing vocals together |
 | `DRUMSEP=0` | do not save the separate drums |
 | `SHIFTS=0` | faster, slightly less clean |
+| `FISSION=1` | a second model for bass and drums, see below |
 | `KEEP_WAV=1` | large WAV files instead of FLAC |
+
+**`FISSION=1`** adds [Stem Fission](https://github.com/facebookresearch/stem-fission) by Meta (MIT license). Bass and drums come from it, vocals are the mean of
+both models, and guitar and keys still come from Demucs. Try it when the bass fades under the vocals or toms end up in the guitar. It adds about 5 minutes
+per 5 minutes of music on an M1 Max, and downloads 1.8 GB of models the first time, to `~/.cache/stem-fission`.
 
 - **The sections are wrong:** edit `Sections.txt` (start, end, description, color, letter) and build the project again.
 - **The count-in is wrong:** `bin/musiciann count-in "My Song - stems" --redo`.
@@ -288,7 +293,7 @@ The tests use synthetic sounds, so they need no models, Audacity or recordings. 
 - `chords.py`, `clicks.py`, `labels.py`, `layout.py`, `theory.py`, `audacity/pipe.py` and `audacity/read.py` are shared; `pipe.py` describes the pitfalls of Audacity.
 - `layout.py` also knows the Polish file names used by earlier versions, so old folders keep working.
 
-Splitting uses [audio-separator](https://github.com/nomadkaraoke/python-audio-separator) with RoFormer, Demucs and DrumSep models; notes come from
+Splitting uses [audio-separator](https://github.com/nomadkaraoke/python-audio-separator) with RoFormer, Demucs and DrumSep models, and optionally [Stem Fission](https://github.com/facebookresearch/stem-fission); notes come from
 [basic-pitch](https://github.com/spotify/basic-pitch) and [librosa](https://librosa.org); Guitar Pro files are read by [PyGuitarPro](https://github.com/Perlence/PyGuitarPro); the notes are engraved by [LilyPond](https://lilypond.org).
 
 `musiciann instruments` downloads [DeFormer](https://github.com/facebookresearch/DeFormer) by Meta, whose code and models are licensed for **noncommercial use only** (CC BY-NC 4.0).

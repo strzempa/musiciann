@@ -32,3 +32,18 @@ run() { if [[ -n "${SHOW_LOGS:-}" ]]; then echo "@log $3.log"; fi
         grep -q "Torch device to MPS" "$3.log" || echo "!! warning: not on MPS (see $3.log)"; }
 # Outputs are named <input>_(Stem)_<model>.wav, so inputs get short names without parentheses.
 pick() { local f; f="$(ls "$1"/*"_($2)_"*.wav 2>/dev/null | head -1)"; [[ -n "$f" ]] || { echo "!! no ($2) in $1" >&2; exit 1; }; echo "$f"; }
+
+# Stem Fission needs a newer torch than audio-separator, so it has an environment of its own.
+FISSION_HOME="${FISSION_HOME:-$HOME/.cache/stem-fission}"; export FISSION_HOME
+FISSION_CODE="git+https://github.com/facebookresearch/stem-fission@68b464ecb92f6d6b60747e52a46279b77e401db5"
+prepare_fission() {
+  [[ ! -x "$FISSION_HOME/venv/bin/stem-fission" ]] || return 0
+  echo ">> Creating a venv in $FISSION_HOME (Stem Fission)"
+  mkdir -p "$FISSION_HOME/weights"
+  uv venv -q --clear -p cpython-3.12-macos-aarch64 "$FISSION_HOME/venv"
+  uv pip install -q --python "$FISSION_HOME/venv/bin/python" "$FISSION_CODE" soundfile tqdm
+}
+# run_fission <input at -12 dB> <output folder>  → vocals.wav, drums.wav, bass.wav at the same scale
+run_fission() { if [[ -n "${SHOW_LOGS:-}" ]]; then echo "@log $2.log"; fi
+        "$MUS" fission split "$1" "$2" --weights "$FISSION_HOME/weights" --scale "$HEAD" > "$2.log" 2>&1 || { tail -20 "$2.log"; exit 1; }
+        grep -q " on mps" "$2.log" || echo "!! warning: not on MPS (Stem Fission will be very slow)"; }

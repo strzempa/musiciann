@@ -44,6 +44,7 @@ Variables:
 - `SHIFTS=0` – faster; `SHIFTS=4` – slightly cleaner (default 2).
 - `SKIP_KARAOKE=1` – do not split the vocals.
 - `CLIP=40` – only the first 40 s, for testing after changes to the script.
+- `FISSION=1` – also use Stem Fission, see "The chain". An option, not the default (the user's choice, 2026-12-30).
 - `DRUMSEP=0` – do not write `drums/` (the parts are worked out anyway, the metronome needs them).
 - `BEATS_PER_BAR=3` – a meter other than 4/4 (e.g. a waltz); affects the bar numbers.
 - `STEM_HOME` – another place for the venv and models.
@@ -137,7 +138,7 @@ after the metronome; the original stays. For places where the bass or guitar com
 - Audacity must not be running. Every project gets an Audacity of its own (`fresh` in `pipe.py`): with several projects in one process it crashed or was left without a window.
 
 ### After changing the code
-`uv run pytest`, and after changes to the shell scripts also a trial run `CLIP=40 SHIFTS=0 $M stems <file> <tmp>` (about 2 min) and `DRUMSEP=0 SKIP_KARAOKE=1`.
+`uv run pytest`, and after changes to the shell scripts also a trial run `CLIP=40 SHIFTS=0 $M stems <file> <tmp>` (about 2 min) and `DRUMSEP=0 SKIP_KARAOKE=1`, and one with `FISSION=1`.
 Environment and normalization workaround: `src/musiciann/sh/env.sh`. Audacity: `src/musiciann/audacity/pipe.py`.
 
 ## Choosing the source
@@ -150,6 +151,15 @@ Environment and normalization workaround: `src/musiciann/sh/env.sh`. Audacity: `
    (Demucs "Vocals" on the backing is about −80 dB). Simple 4/5-stem services have no guitar, so it ends up in their "Piano"/"Other"; that is the main difference in quality.
 3. **Mel-RoFormer Karaoke (aufr33/viperx)** on the vocals: `(Vocals)` = lead, `(Instrumental)` = backing vocals.
    The model often puts layered/doubled chorus vocals into the backing vocals, so those can be louder. That is normal.
+
+**With `FISSION=1`** (Stem Fission v1-Small, quality `highest`, `src/musiciann/stems/fission.py`), measured on three 40 s excerpts on 2026-12-30:
+- Bass and drums come from Stem Fission alone. In a dense rock mix the usual chain let the bass sink by up to 12 dB under the vocals (it went to the guitar);
+  in jazz it put a tom roll into the guitar. **Do not average drums or bass**: the mean brings half of the mistake back.
+- Vocals are the mean of RoFormer and Stem Fission: both are good and err in different places. A small gain, measured on one song.
+- Mix − vocals − drums − bass goes to Demucs for guitar and keys. Other = what is left, so the stems add up to the mix exactly.
+- v1-Large sounded nearly the same in measurements and takes 24 s per 4 s of music in its fastest mode on an M1 Max; half precision is not faster. It is not used.
+- It has an environment of its own (`~/.cache/stem-fission`), because it needs a newer torch. It takes about 13 GB of memory; the limit and the guard are the same as for DeFormer.
+- `instruments` (DeFormer) works on such a folder too: `full/` still adds up to the mix.
 
 ## Pitfalls (checked 2026-12-16)
 - **Python must be native arm64.** `/usr/local/...python3.12` is Homebrew for Intel (Rosetta): torch 2.2.2 and "MPS available: True", but it computes on an emulated CPU,

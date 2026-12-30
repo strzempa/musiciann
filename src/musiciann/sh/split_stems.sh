@@ -6,6 +6,8 @@
 #        SHIFTS    (default 2) – Demucs shifts; 0 = faster, 4+ = slightly cleaner
 #        SKIP_KARAOKE=1 – do not split the vocals into lead/backing
 #        CLIP=<seconds> – process only the beginning (to test the script)
+#        FISSION=1 – also use Stem Fission: bass and drums from it, vocals as the mean of both models (about 5 min more per
+#                    5 min of music; 1.8 GB of models on first use, in FISSION_HOME, default ~/.cache/stem-fission)
 #        DRUMSEP=0      – do not write the separate drums (default 1: kick/snare/toms/hi-hat/ride/crash in drums/);
 #                         they are worked out anyway, because the metronome gets the downbeat from them
 #        LUFS      (default -16) – loudness of the mix; COUNT_IN=0 no count-in; SECTIONS=0 no sections
@@ -33,6 +35,7 @@ source "$HERE/env.sh"   # arm64 venv, models, HEAD (normalization workaround), r
 WORK="$(mktemp -d "${TMPDIR:-/tmp}/stemsplit.XXXXXX")"
 trap 'rm -rf "$WORK"' EXIT
 mkdir -p "$OUT/full" "$WORK/1" "$WORK/2" "$WORK/3"
+if [[ "${FISSION:-0}" == 1 ]]; then prepare_fission; fi
 
 echo ">> Converting to 44.1 kHz WAV (-12 dB of headroom)"
 ffmpeg -v error -y ${CLIP:+-t "$CLIP"} -i "$IN" -map 0:a:0 -ar 44100 -af "volume=$HEAD" -c:a pcm_f32le "$WORK/mix.wav"
@@ -41,8 +44,24 @@ echo ">> [1/3] Vocals vs backing (BS-RoFormer) – about 9 min on an M4 Pro / 5 
 run "$WORK/mix.wav" "$VOC_MODEL" "$WORK/1"
 cp "$(pick "$WORK/1" Vocals)" "$WORK/voc.wav"; cp "$(pick "$WORK/1" Instrumental)" "$WORK/inst.wav"
 
+TO_SIX="$WORK/inst.wav"
+if [[ "${FISSION:-0}" == 1 ]]; then
+  echo ">> Bass and drums (Stem Fission) – about 5 min on an M1 Max / 5 min of music"
+  run_fission "$WORK/mix.wav" "$WORK/fission"
+  "$MUS" fission blend "$WORK/mix.wav" "$WORK/voc.wav" "$WORK/fission" "$WORK/inst.wav" "$WORK/rest.wav"
+  TO_SIX="$WORK/rest.wav"
+fi
+
 echo ">> [2/3] Backing into instruments (Demucs 6s, shifts=$SHIFTS) – a few minutes"
-run "$WORK/inst.wav" "$SIX_MODEL" "$WORK/2" --demucs_shifts "$SHIFTS"
+run "$TO_SIX" "$SIX_MODEL" "$WORK/2" --demucs_shifts "$SHIFTS"
+GUITAR="$(pick "$WORK/2" Guitar)"; KEYS="$(pick "$WORK/2" Piano)"
+if [[ "${FISSION:-0}" == 1 ]]; then
+  # what Demucs still calls drums, bass or vocals here, and what it loses, stays in Other
+  DRUMS="$WORK/fission/drums.wav"; BASS="$WORK/fission/bass.wav"; OTHER="$WORK/other.wav"
+  "$MUS" fission leftover "$WORK/rest.wav" "$OTHER" "$GUITAR" "$KEYS"
+else
+  DRUMS="$(pick "$WORK/2" Drums)"; BASS="$(pick "$WORK/2" Bass)"; OTHER="$(pick "$WORK/2" Other)"
+fi
 
 declare -a FILES
 if [[ "${SKIP_KARAOKE:-0}" != 1 ]]; then
@@ -52,8 +71,7 @@ if [[ "${SKIP_KARAOKE:-0}" != 1 ]]; then
 else
   FILES+=("$WORK/voc.wav|01 Vocals")
 fi
-FILES+=("$(pick "$WORK/2" Drums)|03 Drums" "$(pick "$WORK/2" Bass)|04 Bass" "$(pick "$WORK/2" Guitar)|05 Guitar"
-        "$(pick "$WORK/2" Piano)|06 Keys" "$(pick "$WORK/2" Other)|07 Other"
+FILES+=("$DRUMS|03 Drums" "$BASS|04 Bass" "$GUITAR|05 Guitar" "$KEYS|06 Keys" "$OTHER|07 Other"
         "$WORK/voc.wav|full/Vocals (full)" "$WORK/inst.wav|full/Backing (full)")
 
 echo ">> Writing (+12 dB, float32)"
